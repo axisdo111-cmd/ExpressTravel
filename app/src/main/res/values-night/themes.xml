@@ -1,3 +1,9 @@
+<!--
+    themes.xml — THÈME DE DÉMARRAGE (avant que Compose ne dessine l'écran)
+    Fond acier sombre #2B2E33 pour éviter un flash blanc à l'ouverture.
+    values-night/ : même fichier utilisé en mode sombre du téléphone (ici identique).
+    NoActionBar : pas de barre de titre Android, la plaque « EXPRESS TRAVEL » la remplace.
+-->
 <resources>
     <style name="Theme.ExpressTravel" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_bg</item>

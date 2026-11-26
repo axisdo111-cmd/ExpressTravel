@@ -1,3 +1,22 @@
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * CalculateurTest.kt — TESTS AUTOMATIQUES du moteur de calcul
+ * ─────────────────────────────────────────────────────────────────────────────
+ * RÔLE
+ *   Vérifie, sans téléphone, que les calculs donnent les bons montants
+ *   (barème, options A/B/C, imprévus, frais de gestion, arrondi, lecture des nombres).
+ *
+ * MÉTHODE (bibliothèque JUnit)
+ *   - chaque fonction marquée @Test est un test indépendant ;
+ *   - assertEquals(attendu, obtenu, eps) échoue si l'écart dépasse eps (1e-6 = 0,000001),
+ *     tolérance nécessaire car les nombres à virgule ne sont pas exacts en informatique ;
+ *   - les noms de fonction entre accolades décrivent le cas testé.
+ *
+ * LANCER
+ *   ./gradlew testDebugUnitTest   ou, dans Android Studio, la flèche verte à gauche de la classe.
+ *   Rapport : app/build/reports/tests/testDebugUnitTest/index.html
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
 package com.perso.expresstravel.domain
 
 import org.junit.Assert.assertEquals
@@ -6,6 +25,7 @@ import org.junit.Test
 
 class CalculateurTest {
 
+    /** Tolérance des comparaisons de nombres à virgule. */
     private val eps = 1e-6
 
     @Test

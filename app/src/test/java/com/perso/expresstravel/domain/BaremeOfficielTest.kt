@@ -1,3 +1,16 @@
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * BaremeOfficielTest.kt — CONTRÔLE DU BARÈME KILOMÉTRIQUE OFFICIEL
+ * ─────────────────────────────────────────────────────────────────────────────
+ * RÔLE
+ *   Recopie les formules officielles (page BOFiP) et vérifie que domain/Bareme.kt
+ *   donne exactement les mêmes montants, pour chaque puissance et chaque tranche.
+ *   Une faute de frappe dans Bareme.kt fait échouer ce test.
+ *
+ * MISE À JOUR ANNUELLE
+ *   Nouveau barème : modifier Bareme.kt ET les tableaux `officiel` / `motos` ci-dessous.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
 package com.perso.expresstravel.domain
 
 import org.junit.Assert.assertEquals
@@ -10,6 +23,7 @@ import org.junit.Test
 class BaremeOfficielTest {
 
     private val eps = 1e-6
+    /** Raccourci : montant annuel d'un véhicule thermique. */
     private fun m(t: TypeVehicule, cv: Int, d: Double) = BaremeKilometrique.montantAnnuel(t, cv, d, Energie.THERMIQUE)
 
     @Test

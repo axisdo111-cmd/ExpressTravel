@@ -1,3 +1,27 @@
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Stockage.kt — LA MÉMOIRE DU TÉLÉPHONE (couche « data »)
+ * ─────────────────────────────────────────────────────────────────────────────
+ * RÔLE
+ *   Enregistre et relit sur le téléphone :
+ *   - les réglages (véhicule, taux horaires, valeurs par défaut…) ;
+ *   - le « brouillon » : la saisie en cours, retrouvée à la réouverture de l'app ;
+ *   - l'historique : les estimations enregistrées (onglet ARCHIVES).
+ *
+ * MÉTHODE
+ *   SharedPreferences = petit fichier clé → texte, privé à l'application (outil standard d'Android).
+ *   Chaque objet Kotlin est converti en JSON (format texte structuré : {"cle": valeur, …})
+ *   avec org.json, fourni par Android. Aucune donnée ne quitte le téléphone.
+ *
+ *   Lecture tolérante : runCatching { … } attrape toute erreur (fichier abîmé, ancien format)
+ *   et renvoie une valeur par défaut au lieu de faire planter l'application.
+ *
+ * DÉBOGAGE
+ *   Un nouveau champ dans Reglages ou Deplacement ? L'ajouter ICI dans versJson(…) ET dans
+ *   …Depuis(…), sinon il ne sera pas sauvegardé. Données visibles dans Android Studio :
+ *   Device Explorer → /data/data/com.perso.expresstravel/shared_prefs/express_travel.xml
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
 package com.perso.expresstravel.data
 
 import android.content.Context
@@ -10,6 +34,10 @@ import com.perso.expresstravel.domain.Vehicule
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * Une estimation archivée.
+ * `id` = date et heure d'enregistrement en millisecondes (sert aussi d'identifiant unique).
+ */
 data class Estimation(
     val id: Long,
     val deplacement: Deplacement,
@@ -17,25 +45,41 @@ data class Estimation(
     val totalTtc: Double,
 )
 
-/** Persistance locale simple (SharedPreferences + JSON), 100 % hors ligne. */
+/**
+ * Persistance locale simple (SharedPreferences + JSON), 100 % hors ligne.
+ * `context` : accès aux services d'Android (ici, au stockage privé de l'application).
+ */
 class Stockage(context: Context) {
 
+    /** Le fichier de préférences « express_travel », lisible uniquement par cette application. */
     private val prefs = context.getSharedPreferences("express_travel", Context.MODE_PRIVATE)
 
+    /**
+     * Relit les réglages. Lecture en chaîne :
+     *  getString(…)  → texte JSON ou null s'il n'existe pas encore ;
+     *  ?.let { … }   → ne continue que si le texte existe ;
+     *  runCatching   → en cas d'erreur, getOrNull() donne null ;
+     *  ?: Reglages() → dans tous les cas d'échec : réglages par défaut.
+     */
     fun lireReglages(): Reglages =
         prefs.getString(K_REGLAGES, null)?.let { runCatching { reglagesDepuis(JSONObject(it)) }.getOrNull() } ?: Reglages()
 
+    /** Enregistre les réglages. edit() … apply() = écriture en arrière-plan, sans bloquer l'écran. */
     fun ecrireReglages(r: Reglages) = prefs.edit().putString(K_REGLAGES, versJson(r).toString()).apply()
 
+    /** Relit la saisie en cours (null s'il n'y en a pas : le type de retour `Deplacement?` l'autorise). */
     fun lireBrouillon(): Deplacement? =
         prefs.getString(K_BROUILLON, null)?.let { runCatching { deplacementDepuis(JSONObject(it)) }.getOrNull() }
 
     fun ecrireBrouillon(d: Deplacement) = prefs.edit().putString(K_BROUILLON, versJson(d).toString()).apply()
 
+    /** Relit les archives. Une estimation illisible est ignorée sans faire perdre les autres. */
     fun lireHistorique(): List<Estimation> {
+        // `?: return emptyList()` : sortie immédiate si rien n'est enregistré
         val brut = prefs.getString(K_HISTORIQUE, null) ?: return emptyList()
         return runCatching {
-            val arr = JSONArray(brut)
+            val arr = JSONArray(brut) // un tableau JSON : [ {…}, {…} ]
+            // mapNotNull : transforme chaque élément et jette ceux qui donnent null (illisibles)
             (0 until arr.length()).mapNotNull { i ->
                 runCatching {
                     val o = arr.getJSONObject(i)
@@ -50,6 +94,7 @@ class Stockage(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /** Réécrit toute la liste des archives. */
     fun ecrireHistorique(liste: List<Estimation>) {
         val arr = JSONArray()
         liste.forEach {
@@ -64,32 +109,46 @@ class Stockage(context: Context) {
         prefs.edit().putString(K_HISTORIQUE, arr.toString()).apply()
     }
 
+    /**
+     * `companion object` : ce qui appartient à la CLASSE et non à un objet précis
+     * (équivalent des « static » en Java). Ici : les clés et les conversions JSON.
+     */
     private companion object {
+        // Noms des entrées dans le fichier de préférences
         const val K_REGLAGES = "reglages"
         const val K_BROUILLON = "brouillon"
         const val K_HISTORIQUE = "historique"
 
+        /**
+         * Lit une valeur d'énumération enregistrée sous forme de texte (ex. "VOITURE").
+         * Fonction d'EXTENSION : on l'appelle comme si elle faisait partie de JSONObject → o.enum("type", …).
+         * `inline` + `reified E` : le type E (TypeVehicule, Energie…) reste connu à l'exécution,
+         * ce qui permet enumValueOf<E>(…). Valeur inconnue → `def` (valeur par défaut).
+         */
         inline fun <reified E : Enum<E>> JSONObject.enum(key: String, def: E): E =
             runCatching { enumValueOf<E>(getString(key)) }.getOrDefault(def)
 
+        // ── Migrations : adapter les données des anciennes versions de l'application ──
         // Anciennes valeurs par défaut de la v1 (15 € / 80 €) → barème URSSAF
         fun migrerRepas(v: Double) = if (v == 15.0) BaremeUrssaf.REPAS else v
         fun migrerNuit(v: Double) = if (v == 80.0) BaremeUrssaf.NUIT_PROVINCE else v
 
+        // ── Véhicule ↔ JSON ──
+        // `.name` d'une énumération = son nom en texte (ex. "THERMIQUE")
         fun versJson(v: Vehicule) = JSONObject()
             .put("type", v.type.name)
             .put("cv", v.cv)
             .put("energie", v.energie.name)
             .put("kmAnnuels", v.kmAnnuels)
-            .put("coutKmPerso", v.coutKmPerso ?: JSONObject.NULL)
+            .put("coutKmPerso", v.coutKmPerso ?: JSONObject.NULL) // null Kotlin → null JSON
             .put("surcoutPct", v.surcoutPct)
 
         /** Lit un véhicule ; accepte aussi l'ancien format (champs à plat dans les réglages). */
         fun vehiculeDepuis(o: JSONObject): Vehicule {
-            val d = Vehicule()
+            val d = Vehicule() // valeurs par défaut, utilisées pour tout champ absent
             return Vehicule(
                 type = o.enum(if (o.has("type")) "type" else "typeVehicule", d.type),
-                cv = o.optInt("cv", d.cv),
+                cv = o.optInt("cv", d.cv), // optInt(clé, défaut) : ne plante pas si la clé manque
                 energie = o.enum("energie", d.energie),
                 kmAnnuels = o.optDouble("kmAnnuels", d.kmAnnuels),
                 coutKmPerso = if (!o.has("coutKmPerso") || o.isNull("coutKmPerso")) null else o.optDouble("coutKmPerso"),
@@ -97,6 +156,7 @@ class Stockage(context: Context) {
             )
         }
 
+        // ── Réglages ↔ JSON ──
         fun versJson(r: Reglages) = JSONObject()
             .put("vehicules", JSONArray().apply { r.vehicules.forEach { put(versJson(it)) } })
             .put("tauxHoraireConducteur", r.tauxHoraireConducteur)
@@ -129,6 +189,7 @@ class Stockage(context: Context) {
             )
         }
 
+        // ── Déplacement ↔ JSON ──
         fun versJson(d: Deplacement) = JSONObject()
             .put("mode", d.mode.name)
             .put("libelle", d.libelle)
@@ -155,6 +216,7 @@ class Stockage(context: Context) {
                 libelle = o.optString("libelle", ""),
                 distanceAllerKm = o.optDouble("distanceAllerKm", 0.0),
                 dureeAllerMin = o.optDouble("dureeAllerMin", 0.0),
+                // nouveau format : tableau "peagesAller" ; ancien format : nombre "peageAller"
                 peagesAller = o.optJSONArray("peagesAller")?.let { a -> List(a.length()) { a.getDouble(it) } }
                     ?.takeIf { it.isNotEmpty() } ?: listOf(o.optDouble("peageAller", 0.0)),
                 parkingParJour = o.optDouble("parkingParJour", 0.0),

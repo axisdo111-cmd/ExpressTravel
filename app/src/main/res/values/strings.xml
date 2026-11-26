@@ -1,3 +1,7 @@
+<!--
+    strings.xml — TEXTES DE L'APPLICATION accessibles à Android
+    app_name : nom affiché sous l'icône (référencé par @string/app_name dans AndroidManifest.xml).
+-->
 <resources>
     <string name="app_name">Express Travel</string>
 </resources>

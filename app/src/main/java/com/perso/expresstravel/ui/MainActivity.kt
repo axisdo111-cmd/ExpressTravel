@@ -1,3 +1,25 @@
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MainActivity.kt — LE POINT D'ENTRÉE ET LE CADRE DE L'ÉCRAN (couche « ui »)
+ * ─────────────────────────────────────────────────────────────────────────────
+ * RÔLE
+ *   - MainActivity : ce qu'Android lance quand on touche l'icône (déclarée dans AndroidManifest.xml).
+ *   - Application() : le cadre commun à tous les onglets :
+ *       en haut  → la plaque titre « EXPRESS TRAVEL » ;
+ *       au centre → l'écran de l'onglet actif (Estimation, Archives ou Réglages) ;
+ *       en bas   → le compteur TOTAL (onglet Estimation) et le commutateur des 3 onglets.
+ *   - partager() : ouvre le menu de partage d'Android.
+ *
+ * MÉTHODE
+ *   Interface écrite en Jetpack Compose : des fonctions @Composable qui DÉCRIVENT l'écran.
+ *   Compose les rappelle (« recomposition ») dès qu'une valeur d'état qu'elles lisent change.
+ *   Les actions de l'utilisateur sont transmises au ViewModel (vm::majDeplacement, etc.).
+ *
+ * DÉBOGAGE
+ *   Un onglet ne s'affiche pas ? Voir le `when (onglet)` de Application().
+ *   Total du bandeau faux ? Il ne fait qu'afficher vm.resultat (calculé par domain/Calculateur.kt).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
 package com.perso.expresstravel.ui
 
 import android.content.Context
@@ -55,42 +77,57 @@ import com.perso.expresstravel.ui.vintage.relief
 import com.perso.expresstravel.ui.vintage.rivets
 import java.util.Locale
 
+/**
+ * L'activité unique de l'application (un « écran » au sens Android).
+ * `: ComponentActivity()` : hérite de la classe d'activité moderne d'AndroidX.
+ */
 class MainActivity : ComponentActivity() {
 
+    /** `by viewModels()` : Android crée le ViewModel une fois et le conserve (même après rotation). */
     private val vm: AppViewModel by viewModels()
 
+    /** Appelée par Android à la création de l'écran. `override` : on remplace la version héritée. */
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState) // toujours appeler la version d'origine d'abord
         // Barres système transparentes à icônes sombres (posées sur l'acier clair)
         val clair = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = clair, navigationBarStyle = clair)
+        enableEdgeToEdge(statusBarStyle = clair, navigationBarStyle = clair) // dessin jusque sous les barres
+        // setContent { } : à partir d'ici, l'écran est décrit en Compose
         setContent {
+            // MaterialTheme fournit les couleurs par défaut des composants standard (ex. boîtes de dialogue)
             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF1E5AA8))) { Application(vm) }
         }
     }
 }
 
+/** Les 3 onglets du commutateur du bas. `icone` = identifiant d'une image de res/drawable (R.drawable.…). */
 private enum class Onglet(val titre: String, val icone: Int) {
     ESTIMATION("Estimation", R.drawable.ic_car),
     HISTORIQUE("Archives", R.drawable.ic_list),
     REGLAGES("Réglages", R.drawable.ic_tune),
 }
 
+/**
+ * Le cadre de l'application.
+ * `@Composable` : fonction qui décrit de l'interface ; elle ne renvoie rien, elle « émet » des éléments.
+ */
 @Composable
 private fun Application(vm: AppViewModel) {
-    val context = LocalContext.current
+    val context = LocalContext.current // le contexte Android, nécessaire pour lancer le partage
+    // Onglet actif. rememberSaveable : la valeur survit aux recompositions ET à la rotation de l'écran.
     var onglet by rememberSaveable { mutableStateOf(Onglet.ESTIMATION) }
 
+    // Scaffold : gabarit d'écran standard avec une barre en haut, une en bas et le contenu au milieu
     Scaffold(
         containerColor = Vintage.fond,
         topBar = { PlaqueTitre() },
         bottomBar = {
             Column {
                 if (onglet == Onglet.ESTIMATION) BandeauCompteur(vm)
-                Commutateur(onglet) { onglet = it }
+                Commutateur(onglet) { onglet = it } // lambda appelée au choix d'un onglet
             }
         },
-    ) { padding ->
+    ) { padding -> // `padding` = place occupée par les barres, à laisser libre pour le contenu
         val mod = Modifier
             .fillMaxSize()
             .padding(padding)
@@ -99,9 +136,10 @@ private fun Application(vm: AppViewModel) {
                 reglages = vm.reglages,
                 d = vm.deplacement,
                 r = vm.resultat,
+                // `vm::majDeplacement` : RÉFÉRENCE de fonction (on passe la fonction sans l'appeler)
                 maj = vm::majDeplacement,
                 majReglages = vm::majReglages,
-                onEnregistrer = { vm.enregistrer(); onglet = Onglet.HISTORIQUE },
+                onEnregistrer = { vm.enregistrer(); onglet = Onglet.HISTORIQUE }, // enregistre puis va aux archives
                 onPartager = { partager(context, texteResume(vm.deplacement, vm.resultat)) },
                 onNouvelle = vm::nouvelleEstimation,
                 modifier = mod,
@@ -109,6 +147,7 @@ private fun Application(vm: AppViewModel) {
             Onglet.HISTORIQUE -> EcranHistorique(
                 liste = vm.historique,
                 onOuvrir = { vm.recharger(it); onglet = Onglet.ESTIMATION },
+                // le résultat d'une archive est recalculé avec les réglages actuels
                 onPartager = { partager(context, texteResume(it.deplacement, Calculateur.calculer(vm.reglages, it.deplacement))) },
                 onSupprimer = vm::supprimer,
                 modifier = mod,
@@ -122,11 +161,12 @@ private fun Application(vm: AppViewModel) {
 @Composable
 private fun PlaqueTitre() {
     Box(
+        // Un Modifier s'applique dans l'ordre d'écriture : largeur → fond acier → rivets → marge des barres → hauteur
         Modifier
             .fillMaxWidth()
             .acierBrosse(rayon = 0.dp, graine = 11)
             .rivets(marge = 12.dp)
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.statusBars) // laisse la place de la barre d'état (heure, batterie)
             .height(58.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -141,7 +181,8 @@ private fun PlaqueTitre() {
 @Composable
 private fun BandeauCompteur(vm: AppViewModel) {
     val r = vm.resultat
-    val ttc = vm.deplacement.tvaPct > 0
+    val ttc = vm.deplacement.tvaPct > 0 // le compteur TTC n'apparaît que si la TVA n'est pas à 0
+    // Fonction LOCALE : « 198,5 » → « 00198,50 » (8 cases comme un compteur à rouleaux)
     fun cases(v: Double) = String.format(Locale.FRANCE, "%.2f", v).padStart(8, '0')
     Row(
         Modifier
@@ -169,21 +210,21 @@ private fun BandeauCompteur(vm: AppViewModel) {
 /** Commutateur d'onglets : trois boutons-poussoirs avec voyants. */
 @Composable
 private fun Commutateur(actif: Onglet, onChoix: (Onglet) -> Unit) {
-    val haptique = LocalHapticFeedback.current
+    val haptique = LocalHapticFeedback.current // accès au vibreur
     Row(
         Modifier
             .fillMaxWidth()
             .acierBrosse(rayon = 0.dp, graine = 5)
-            .windowInsetsPadding(WindowInsets.navigationBars)
+            .windowInsetsPadding(WindowInsets.navigationBars) // au-dessus de la barre de navigation Android
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Onglet.entries.forEach { o ->
+        Onglet.entries.forEach { o -> // `entries` = toutes les valeurs de l'énumération
             val sel = o == actif
             Column(
                 Modifier
-                    .weight(1f)
-                    .offset(y = if (sel) 1.5.dp else 0.dp)
+                    .weight(1f) // les 3 boutons se partagent la largeur à parts égales
+                    .offset(y = if (sel) 1.5.dp else 0.dp) // bouton enfoncé : légèrement plus bas
                     .relief(sel, if (sel) Vintage.acierSombre else Vintage.acierMoyen)
                     .clickable(role = Role.Tab) {
                         if (!sel) haptique.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -196,7 +237,7 @@ private fun Commutateur(actif: Onglet, onChoix: (Onglet) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Voyant(sel)
                     Icon(
-                        painterResource(o.icone), null,
+                        painterResource(o.icone), null, // null = pas de description vocale (le texte suffit)
                         tint = if (sel) Vintage.ivoire else Vintage.gravure,
                         modifier = Modifier.size(20.dp),
                     )
@@ -211,10 +252,14 @@ private fun Commutateur(actif: Onglet, onChoix: (Onglet) -> Unit) {
     }
 }
 
+/**
+ * Ouvre le menu de partage d'Android (mail, SMS, WhatsApp…) avec le texte du récapitulatif.
+ * Un `Intent` est un « message » à Android : ici, ACTION_SEND = « envoyer ce texte à une autre application ».
+ */
 private fun partager(context: Context, texte: String) {
     val envoi = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Estimation frais de déplacement")
+        putExtra(Intent.EXTRA_SUBJECT, "Estimation frais de déplacement") // objet du mail
         putExtra(Intent.EXTRA_TEXT, texte)
     }
     context.startActivity(Intent.createChooser(envoi, "Partager l'estimation"))

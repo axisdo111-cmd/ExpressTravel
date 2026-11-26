@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    AndroidManifest.xml — LA CARTE D'IDENTITÉ DE L'APPLICATION (format XML)
+
+    Lu par Android à l'installation : nom, icône, thème, écrans (activités),
+    écrans compatibles, permissions. Express Travel ne demande AUCUNE permission
+    (pas d'Internet, pas de localisation) : tout reste sur le téléphone.
+
+    XML : des balises <nom attribut="valeur"> … </nom> ; « android: » préfixe les attributs d'Android.
+    « @mipmap/… », « @string/… », « @style/… » renvoient à des fichiers du dossier res/.
+-->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Smartphones uniquement -->
@@ -8,6 +18,7 @@
         android:largeScreens="false"
         android:xlargeScreens="false" />
 
+    <!-- L'application : icône (adaptative, voir res/mipmap-anydpi-v26), nom affiché, thème de démarrage -->
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -15,11 +26,13 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.ExpressTravel">
+        <!-- L'unique écran : MainActivity, en portrait ; le clavier redimensionne l'écran (adjustResize) -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
+            <!-- MAIN + LAUNCHER : c'est cet écran qui s'ouvre quand on touche l'icône -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

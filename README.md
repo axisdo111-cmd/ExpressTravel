@@ -24,6 +24,13 @@ destinée aux **auto-entrepreneurs** (artisans, dépanneurs, prestataires…).
 
 Les réglages, la saisie en cours et les archives sont conservés sur le téléphone (aucune donnée envoyée).
 
+## Apprendre / comprendre le code
+
+- [`docs/COURS.md`](docs/COURS.md) : cours sur Kotlin, Jetpack Compose, Gradle et XML, illustré par le code
+  de l'application (architecture, parcours d'un geste de bout en bout, exercices, glossaire).
+- Chaque fichier source commence par un en-tête **RÔLE / MÉTHODE / DÉBOGAGE** ; chaque classe et fonction
+  est documentée, et les lignes qui utilisent une notion Kotlin ou Compose sont commentées.
+
 ## Structure
 
 ```

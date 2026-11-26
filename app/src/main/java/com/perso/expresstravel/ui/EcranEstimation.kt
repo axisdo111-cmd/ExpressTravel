@@ -1,3 +1,24 @@
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * EcranEstimation.kt — L'ONGLET ESTIMATION, écran principal (couche « ui »)
+ * ─────────────────────────────────────────────────────────────────────────────
+ * RÔLE
+ *   La saisie d'un déplacement, de haut en bas, en « modules de rack » :
+ *     Option de calcul (touches A/B/C) → Véhicule → Trajet (+ bouton RAZ) → Équipe
+ *     → Séjour ou Chantier → Frais sur place → TVA → listing imprimé → Enregistrer / Partager.
+ *   ListingEstimation() dessine le résultat sur papier listing.
+ *
+ * MÉTHODE
+ *   L'écran reçoit tout en paramètres (réglages, saisie d, résultat r) et ne calcule rien :
+ *   chaque tambour appelle maj { it.copy(champ = valeur) } ; le ViewModel enregistre,
+ *   le Calculateur recalcule, et Compose redessine automatiquement listing et total.
+ *
+ * DÉBOGAGE
+ *   Un tambour qui ne modifie pas le bon champ ? Chercher son étiquette (ex. "Péage aller")
+ *   et lire la lambda passée à son RouleauNombre / RouleauEntier / RouleauListe.
+ *   Une ligne du listing manquante ? → ListingEstimation() en bas du fichier.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
 package com.perso.expresstravel.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -57,14 +78,25 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Texte gravé sous les touches A/B/C, selon l'option choisie (dictionnaire option → texte). */
 private val DESCRIPTIONS = mapOf(
     ModeCalcul.ALLER_RETOUR to "Prix fixe pour un déplacement complet (aller + retour), frais sur place compris.",
     ModeCalcul.KILOMETRIQUE to "Tarif au km à porter sur le devis. Péages et frais sur place s'ajoutent à part.",
     ModeCalcul.CHANTIER to "Coût total des déplacements d'un chantier de plusieurs jours, lissé par jour.",
 )
 
+/** Valeurs du tambour MAJORATION : 0, 5, 10 … 100 (%). */
 private val POURCENTAGES = (0..100 step 5).toList()
 
+/**
+ * Écran de saisie.
+ * @param reglages    réglages de l'entreprise (véhicule, taux…)
+ * @param d           saisie en cours
+ * @param r           résultat du calcul (déjà calculé par le ViewModel)
+ * @param maj         modifie la saisie :         maj { it.copy(…) }
+ * @param majReglages modifie les réglages (panneau Véhicule)
+ * @param onEnregistrer / onPartager / onNouvelle  actions des boutons
+ */
 @Composable
 fun EcranEstimation(
     reglages: Reglages,
@@ -77,8 +109,10 @@ fun EcranEstimation(
     onNouvelle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // État LOCAL à l'écran : la boîte « Remettre à zéro ? » est-elle ouverte ?
+    // remember { } garde la valeur entre deux recompositions ; « by » permet d'écrire confirmerRaz = true.
     var confirmerRaz by remember { mutableStateOf(false) }
-    if (confirmerRaz) {
+    if (confirmerRaz) { // en Compose, afficher un élément = l'appeler dans un `if`
         AlertDialog(
             onDismissRequest = { confirmerRaz = false },
             title = { Text("Remettre la saisie à zéro ?") },
@@ -96,12 +130,13 @@ fun EcranEstimation(
     ) {
         // ---------- Sélecteur d'option ----------
         ModuleRack("Option de calcul") {
+            // Touches façon piano : (options, sélection, texte d'une touche, action au choix)
             Touches(
                 ModeCalcul.entries, d.mode,
                 { "${it.court} · ${it.onglet.uppercase()}" },
                 { m -> maj { it.copy(mode = m) } },
             )
-            Gravure(DESCRIPTIONS.getValue(d.mode))
+            Gravure(DESCRIPTIONS.getValue(d.mode)) // getValue : lit le dictionnaire (la clé existe toujours)
         }
 
         // ---------- Véhicule (relié aux réglages) ----------
@@ -128,8 +163,10 @@ fun EcranEstimation(
                 RouleauNombre(d.peage(0), { v -> maj { it.avecPeage(0, v) } }, entiers = 3, decimales = 2, description = "Péage aller en euros")
             }
             Rangee {
+                // la durée est stockée en minutes ; on l'affiche sur deux tambours heures / minutes
                 val h = (d.dureeAllerMin / 60).toInt()
                 val mn = (d.dureeAllerMin - h * 60).toInt()
+                // "%02d".format(it) : toujours 2 chiffres (7 → « 07 ») ; sansFin : 59 → 00 sans butée
                 Emplacement("Temps aller") {
                     RouleauEntier(h, { v -> maj { it.copy(dureeAllerMin = v * 60.0 + mn) } }, 0..23, largeur = 40.dp, format = { "%02d".format(it) })
                     Text("H", style = Vintage.tambour.copy(fontSize = 16.sp), color = Vintage.ivoire)
@@ -140,6 +177,7 @@ fun EcranEstimation(
 
         // ---------- Équipe ----------
         ModuleRack("Équipe") {
+            // même retrait à droite que le Trajet : le bouton TEMPS / KM est à la verticale de RAZ
             Row(Modifier.padding(end = RETRAIT_ZONE_BOUTON), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Emplacement("Salariés") {
                     RouleauEntier(d.nbSalaries, { v -> maj { it.copy(nbSalaries = v) } }, 0..20)
@@ -147,7 +185,7 @@ fun EcranEstimation(
                 Emplacement("Majoration", unite = "%") {
                     RouleauListe(POURCENTAGES, POURCENTAGES.minBy { kotlin.math.abs(it - d.majorationTempsPct) }, { v -> maj { it.copy(majorationTempsPct = v.toDouble()) } }, { "$it" }, largeur = 58.dp)
                 }
-                if (d.mode == ModeCalcul.KILOMETRIQUE) {
+                if (d.mode == ModeCalcul.KILOMETRIQUE) { // bouton visible en option B seulement
                     ZoneBouton("Temps / km") {
                         BoutonOuiNon(d.tempsDansPrixKm, { v -> maj { it.copy(tempsDansPrixKm = v) } }, "Temps de route inclus dans le prix au km")
                     }
@@ -160,6 +198,7 @@ fun EcranEstimation(
         }
 
         // ---------- Séjour / chantier ----------
+        // Option C : durée + fréquence (A/R et nuits CALCULÉS) ; options A et B : jours et nuits SAISIS
         if (d.mode == ModeCalcul.CHANTIER) {
             ModuleRack("Chantier") {
                 Emplacement("Durée du chantier", unite = "JOURS") {
@@ -196,6 +235,8 @@ fun EcranEstimation(
             Emplacement("Prix d'une nuit", unite = "€") {
                 RouleauNombre(d.prixNuit, { v -> maj { it.copy(prixNuit = v) } }, entiers = 3, decimales = 2)
             }
+            // Liste des forfaits + `null` pour la position « AUTRE PRIX » (List<ZoneHebergement?> : le « ? » autorise null).
+            // Sélection = la zone dont le prix correspond exactement, sinon null (prix modifié à la main).
             val zones: List<ZoneHebergement?> = ZoneHebergement.entries + listOf(null)
             Emplacement("Forfait nuit URSSAF") {
                 RouleauListe(zones, ZoneHebergement.entries.firstOrNull { it.prix == d.prixNuit },
@@ -210,6 +251,8 @@ fun EcranEstimation(
 
         // ---------- TVA ----------
         ModuleRack("TVA") {
+            // Même principe que le forfait nuit : tambour des régimes + position « AUTRE TAUX » (null),
+            // et tambour chiffré du taux exact (limité à 20 % par coerceAtMost).
             val preset = TauxTva.entries.firstOrNull { it.taux == d.tvaPct }
             val options: List<TauxTva?> = TauxTva.entries + listOf(null)
             Emplacement("Régime") {
@@ -226,6 +269,7 @@ fun EcranEstimation(
         ListingEstimation(d, r, reglages)
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // actif = false tant que la distance est à 0 : bouton grisé et inactif
             BoutonAcier("Enregistrer", onEnregistrer, Modifier.weight(1f), actif = d.distanceAllerKm > 0, base = Vintage.laiton)
             BoutonAcier("Partager", onPartager, Modifier.weight(1f))
         }
@@ -233,6 +277,13 @@ fun EcranEstimation(
     }
 }
 
+/**
+ * Le résultat imprimé sur papier listing.
+ * Dans le bloc PapierListing { … }, les fonctions ligne(), centre(), trait(), vide() appartiennent
+ * à l'« Imprimante » (voir vintage/Listing.kt) : chaque appel imprime une ligne de papier.
+ * Les espaces insécables du format français sont remplacées par des espaces normales (.replace)
+ * pour un alignement régulier en police d'imprimante.
+ */
 @Composable
 fun ListingEstimation(d: Deplacement, r: Resultat, reglages: Reglages, date: Long = System.currentTimeMillis()) {
     val fmt = SimpleDateFormat("dd/MM/yyyy  HH:mm", Locale.FRANCE)
@@ -245,13 +296,14 @@ fun ListingEstimation(d: Deplacement, r: Resultat, reglages: Reglages, date: Lon
         ligne("DISTANCE ALLER", "${fmtNb(d.distanceAllerKm, 1)} KM", pointilles = false)
         if (d.mode == ModeCalcul.CHANTIER) ligne("CHANTIER", "${d.jours} J · ${r.nbAllersRetours} A/R", pointilles = false)
         trait()
+        // pour chaque ligne du calcul : libellé + montant, puis le détail en retrait
         r.lignes.forEach {
             ligne(it.libelle.uppercase(), montantListing(it.montant))
             ligne("  " + it.detail, pointilles = false)
         }
         if (r.imprevus > 0) ligne("IMPREVUS ${fmtNb(reglages.imprevusPct, 1)} %", montantListing(r.imprevus))
         if (r.marge > 0) ligne("FRAIS GESTION ${fmtNb(reglages.margePct, 1)} %", montantListing(r.marge))
-        if (r.arrondi > 0.004) ligne("ARRONDI", montantListing(r.arrondi))
+        if (r.arrondi > 0.004) ligne("ARRONDI", montantListing(r.arrondi)) // > 0,004 : ignore les écarts de calcul infimes
         trait()
         ligne("TOTAL HT", montantListing(r.totalHt), gras = true)
         if (d.tvaPct > 0) {

@@ -1,3 +1,17 @@
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * ProcedureTest.kt — LES VALEURS DE LA PROCÉDURE DE TEST MANUELLE
+ * ─────────────────────────────────────────────────────────────────────────────
+ * RÔLE
+ *   Chaque montant annoncé dans PROCEDURE_TEST.md (à vérifier sur le téléphone) est
+ *   d'abord recalculé ici. Si ce test passe mais que l'écran affiche autre chose,
+ *   le problème vient de l'affichage ou des tambours, pas du calcul.
+ *
+ * MAINTENANCE
+ *   Modifier un montant dans PROCEDURE_TEST.md → modifier aussi le test correspondant
+ *   (les noms de fonction rappellent la section : section3_optionA…).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
 package com.perso.expresstravel.domain
 
 import org.junit.Assert.assertEquals

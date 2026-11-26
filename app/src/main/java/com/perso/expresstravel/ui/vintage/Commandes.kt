@@ -1,3 +1,27 @@
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Commandes.kt — LES COMPOSANTS DU PUPITRE (couche « ui/vintage »)
+ * ─────────────────────────────────────────────────────────────────────────────
+ * RÔLE
+ *   Les « pièces » réutilisables des écrans :
+ *   - ModuleRack / PlaqueLaiton : plaque d'acier rivetée avec titre en laiton ;
+ *   - Emplacement / Rangee / Gravure : logement encastré étiqueté, rangée, texte gravé ;
+ *   - BoutonAcier, Touches (A/B/C), Voyant : boutons mécaniques ;
+ *   - BoutonLumineux, BoutonOuiNon, ZoneBouton : boutons de pupitre éclairés (RAZ, OUI/NON) ;
+ *   - RubanDymo : saisie de texte façon étiqueteuse ;
+ *   - CompteurMecanique : le total à cases qui roulent.
+ *
+ * MÉTHODE
+ *   Chaque pièce est une fonction @Composable paramétrée. Les paramètres « contenu »
+ *   de type `@Composable ColumnScope.() -> Unit` reçoivent un BLOC d'interface :
+ *     ModuleRack("Trajet") { …ce qui est écrit ici s'affiche dans la plaque… }
+ *   L'état « bouton enfoncé » vient d'un MutableInteractionSource (collectIsPressedAsState).
+ *
+ * DÉBOGAGE
+ *   Une pièce mal alignée ? Ses tailles fixes (dp) sont en tête de fonction ou en constantes
+ *   (HAUTEUR_LOGEMENT, LARGEUR_ZONE_BOUTON, RETRAIT_ZONE_BOUTON).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
 package com.perso.expresstravel.ui.vintage
 
 import androidx.compose.animation.AnimatedContent
@@ -55,7 +79,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Module de rack : plaque d'acier rivetée avec plaque de titre en laiton. */
+/**
+ * Module de rack : plaque d'acier rivetée avec plaque de titre en laiton.
+ * @param graine   motif des stries (par défaut : longueur du titre, pour varier d'un module à l'autre)
+ * @param contenu  bloc d'interface affiché dans la plaque ; `ColumnScope.` permet d'y utiliser
+ *                 les réglages propres aux colonnes (ex. Modifier.align(…))
+ */
 @Composable
 fun ModuleRack(titre: String, graine: Int = titre.length, contenu: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -67,10 +96,11 @@ fun ModuleRack(titre: String, graine: Int = titre.length, contenu: @Composable C
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PlaqueLaiton(titre, Modifier.align(Alignment.CenterHorizontally))
-        contenu()
+        contenu() // on « appelle » le bloc reçu : son contenu s'affiche ici
     }
 }
 
+/** Plaquette de titre en laiton, texte gravé (ombre dorée en dessous). */
 @Composable
 fun PlaqueLaiton(texte: String, modifier: Modifier = Modifier) {
     Box(
@@ -91,7 +121,7 @@ fun PlaqueLaiton(texte: String, modifier: Modifier = Modifier) {
 fun Emplacement(
     etiquette: String,
     modifier: Modifier = Modifier,
-    unite: String? = null,
+    unite: String? = null, // null = pas d'unité affichée
     /** Le logement occupe toute la largeur de l'emplacement (tambour étiré). */
     remplir: Boolean = false,
     contenu: @Composable RowScope.() -> Unit,
@@ -100,6 +130,7 @@ fun Emplacement(
         Text(etiquette.uppercase(), style = Vintage.grave)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
+                // Modifier choisi par un `if` : étiré (weight) ou à sa taille naturelle
                 (if (remplir) Modifier.weight(1f) else Modifier)
                     .encastre()
                     .padding(horizontal = 7.dp, vertical = 6.dp),
@@ -115,7 +146,11 @@ fun Emplacement(
     }
 }
 
-/** Rangée qui passe à la ligne sur les petits écrans. */
+/**
+ * Rangée qui passe à la ligne sur les petits écrans.
+ * FlowRow place les éléments côte à côte et passe à la ligne suivante quand la place manque.
+ * @OptIn : FlowRow était marqué « expérimental » ; on accepte explicitement de l'utiliser.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Rangee(contenu: @Composable FlowRowScope.() -> Unit) =
@@ -131,7 +166,11 @@ fun Rangee(contenu: @Composable FlowRowScope.() -> Unit) =
 fun Gravure(texte: String, modifier: Modifier = Modifier) =
     Text(texte, style = Vintage.grave.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 0.3.sp, color = Color(0xFF34383D)), modifier = modifier)
 
-/** Bouton-poussoir en acier. */
+/**
+ * Bouton-poussoir en acier (Enregistrer, Partager, Ouvrir…).
+ * @param actif faux : bouton grisé, ne réagit pas
+ * @param base  couleur du métal (acier, laiton…)
+ */
 @Composable
 fun BoutonAcier(
     texte: String,
@@ -140,14 +179,16 @@ fun BoutonAcier(
     actif: Boolean = true,
     base: Color = Vintage.acierMoyen,
 ) {
+    // Source d'interactions : permet de savoir si le doigt est posé sur le bouton (presse = true)
     val source = remember { MutableInteractionSource() }
     val presse by source.collectIsPressedAsState()
     val haptique = LocalHapticFeedback.current
     Box(
         modifier
-            .height(48.dp)
+            .height(48.dp) // 48 dp : taille minimale recommandée pour un doigt
             .offset(y = if (presse) 1.5.dp else 0.dp)
             .relief(presse, if (actif) base else Vintage.acierSombre)
+            // clickable(source, null, …) : null = pas d'effet d'onde standard, on dessine notre propre effet
             .clickable(source, null, enabled = actif, role = Role.Button) {
                 haptique.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
@@ -159,13 +200,17 @@ fun BoutonAcier(
     }
 }
 
-/** Voyant lumineux (ambre allumé / éteint). */
+/**
+ * Voyant lumineux (ambre allumé / éteint).
+ * Canvas : zone de dessin libre de 10 × 10 dp ; `center` = son centre, `size` = sa taille.
+ */
 @Composable
 fun Voyant(allume: Boolean, modifier: Modifier = Modifier, couleur: Color = Vintage.ambre) {
     Canvas(modifier.size(10.dp)) {
         val r = size.minDimension / 2
+        // halo autour du voyant allumé
         if (allume) drawCircle(Brush.radialGradient(listOf(couleur.copy(alpha = 0.6f), Color.Transparent), radius = r * 2.2f), r * 2.2f)
-        drawCircle(Color.Black.copy(alpha = 0.7f), r)
+        drawCircle(Color.Black.copy(alpha = 0.7f), r) // sertissage
         drawCircle(
             Brush.radialGradient(
                 if (allume) listOf(Color.White, couleur, lerpCouleur(couleur, Color.Black, 0.5f))
@@ -177,7 +222,7 @@ fun Voyant(allume: Boolean, modifier: Modifier = Modifier, couleur: Color = Vint
     }
 }
 
-/** Rangée de touches « piano » : une seule enfoncée à la fois. */
+/** Rangée de touches « piano » : une seule enfoncée à la fois (sélecteur d'option A/B/C). */
 @Composable
 fun <T> Touches(options: List<T>, selection: T, libelle: (T) -> String, onChoix: (T) -> Unit, modifier: Modifier = Modifier) {
     val haptique = LocalHapticFeedback.current
@@ -194,7 +239,7 @@ fun <T> Touches(options: List<T>, selection: T, libelle: (T) -> String, onChoix:
                 Modifier
                     .weight(1f)
                     .height(58.dp)
-                    .padding(top = if (sel) 3.dp else 0.dp)
+                    .padding(top = if (sel) 3.dp else 0.dp) // touche enfoncée = plus basse
                     .relief(sel, if (sel) Vintage.ivoire else Color(0xFFE4DDC8), 3.dp)
                     .clickable(role = Role.RadioButton) {
                         if (!sel) haptique.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -202,7 +247,7 @@ fun <T> Touches(options: List<T>, selection: T, libelle: (T) -> String, onChoix:
                     }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.SpaceBetween, // voyant en haut, texte en bas
             ) {
                 Voyant(sel)
                 Text(
@@ -216,9 +261,13 @@ fun <T> Touches(options: List<T>, selection: T, libelle: (T) -> String, onChoix:
     }
 }
 
-/** Ruban d'étiqueteuse Dymo pour le texte libre (client / chantier). */
+/**
+ * Ruban d'étiqueteuse Dymo pour le texte libre (client / chantier).
+ * BasicTextField : champ de saisie « nu » (sans le décor Material), dont on dessine nous-mêmes le fond.
+ */
 @Composable
 fun RubanDymo(valeur: String, onValeur: (String) -> Unit, indication: String, modifier: Modifier = Modifier) {
+    // lettres blanches « en relief » : ombre noire décalée vers le HAUT (inverse de la gravure)
     val style = androidx.compose.ui.text.TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
@@ -229,7 +278,7 @@ fun RubanDymo(valeur: String, onValeur: (String) -> Unit, indication: String, mo
     )
     BasicTextField(
         value = valeur,
-        onValueChange = { onValeur(it.uppercase()) },
+        onValueChange = { onValeur(it.uppercase()) }, // tout est mis en majuscules, comme une Dymo
         singleLine = true,
         textStyle = style,
         cursorBrush = SolidColor(Vintage.ambre),
@@ -249,10 +298,11 @@ fun RubanDymo(valeur: String, onValeur: (String) -> Unit, indication: String, mo
                 drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = cr, style = Stroke(1f))
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
+        // decorationBox : ce qui entoure le texte saisi ; ici, l'indication grise quand le champ est vide
         decorationBox = { champ ->
             Box {
                 if (valeur.isEmpty()) Text(indication.uppercase(), style = style.copy(color = Color(0xFF77777C), shadow = null))
-                champ()
+                champ() // le texte saisi lui-même
             }
         },
     )
@@ -261,6 +311,7 @@ fun RubanDymo(valeur: String, onValeur: (String) -> Unit, indication: String, mo
 /**
  * Compteur mécanique : chaque caractère est une case de tambour
  * qui « roule » quand la valeur change.
+ * AnimatedContent : quand `ch` change, l'ancien caractère sort par le haut et le nouveau entre par le bas.
  */
 @Composable
 fun CompteurMecanique(texte: String, modifier: Modifier = Modifier, taille: Int = 22) {
@@ -271,8 +322,8 @@ fun CompteurMecanique(texte: String, modifier: Modifier = Modifier, taille: Int 
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        texte.forEachIndexed { i, ch ->
-            val chiffre = ch.isDigit()
+        texte.forEachIndexed { i, ch -> // pour chaque caractère du texte (ex. "00198,50")
+            val chiffre = ch.isDigit() // la virgule n'a pas de case de tambour
             Box(
                 Modifier
                     .widthIn(min = if (chiffre) (taille * 0.72f).dp else 0.dp)
@@ -293,6 +344,7 @@ fun CompteurMecanique(texte: String, modifier: Modifier = Modifier, taille: Int 
                 AnimatedContent(
                     targetState = ch,
                     transitionSpec = {
+                        // entrée : glisse depuis le bas (+hauteur) ; sortie : part vers le haut (-hauteur)
                         (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
                     },
                     label = "case$i",
@@ -308,9 +360,11 @@ fun CompteurMecanique(texte: String, modifier: Modifier = Modifier, taille: Int 
     }
 }
 
+/** Espace vertical de h dp (utilitaire). */
 @Composable
 fun EspaceV(h: Int) = Spacer(Modifier.height(h.dp))
 
+/** Couleurs des boutons lumineux. */
 val VERT_LUMINEUX = Color(0xFF22B84A)
 val ROUGE_LUMINEUX = Color(0xFFE0301E)
 
@@ -318,6 +372,7 @@ val ROUGE_LUMINEUX = Color(0xFFE0301E)
  * Bouton-poussoir lumineux (voyant de pupitre) : lentille colorée dans une lunette noire,
  * halo autour, texte blanc éclairé. Enfoncé : il descend, s'assombrit, le texte change de teinte,
  * et prend `couleurEnfonce` tant que le doigt reste dessus.
+ * @param couleurEnfonce couleur pendant l'appui (RAZ : rouge → vert) ; null = même couleur
  */
 @Composable
 fun BoutonLumineux(
@@ -332,6 +387,7 @@ fun BoutonLumineux(
     val presse by source.collectIsPressedAsState()
     val haptique = LocalHapticFeedback.current
     val cible = if (presse && couleurEnfonce != null) couleurEnfonce else couleur
+    // animateColorAsState : la couleur glisse en douceur vers la cible au lieu de changer d'un coup
     val teinte by androidx.compose.animation.animateColorAsState(
         if (presse) lerpCouleur(cible, Color.Black, 0.18f) else cible, label = "teinte",
     )
@@ -342,7 +398,7 @@ fun BoutonLumineux(
             .drawBehind {
                 val r = CornerRadius(8.dp.toPx())
                 val halo = 9.dp.toPx()
-                // halo lumineux autour du bouton
+                // halo lumineux autour du bouton (dessiné en dehors de ses bords : topLeft négatif)
                 drawRoundRect(
                     Brush.radialGradient(listOf(teinte.copy(alpha = if (presse) 0.35f else 0.55f), Color.Transparent), center, size.maxDimension * 0.75f),
                     topLeft = Offset(-halo, -halo),
@@ -353,7 +409,7 @@ fun BoutonLumineux(
                 // lunette métallique noire
                 drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF4A4D52), Color(0xFF111214))), cornerRadius = r)
                 // lentille colorée
-                val i = 3.5.dp.toPx()
+                val i = 3.5.dp.toPx() // épaisseur de la lunette
                 val lentille = androidx.compose.ui.geometry.Size(size.width - 2 * i, size.height - 2 * i)
                 drawRoundRect(
                     Brush.verticalGradient(
@@ -385,14 +441,17 @@ fun BoutonLumineux(
                 fontSize = 15.sp,
                 letterSpacing = 2.sp,
                 color = if (presse) Color(0xFFFFF1C2) else Color.White,
-                // lueur du texte
+                // lueur du texte : ombre floue (rayon 14) centrée sur les lettres
                 shadow = Shadow(if (presse) cible else Color.White.copy(alpha = 0.85f), Offset.Zero, if (presse) 6f else 14f),
             ),
         )
     }
 }
 
-/** Bouton lumineux OUI (vert) / NON (rouge). */
+/**
+ * Bouton lumineux OUI (vert) / NON (rouge).
+ * Chaque appui inverse la valeur : onChange(!actif) (« ! » = contraire d'un booléen).
+ */
 @Composable
 fun BoutonOuiNon(actif: Boolean, onChange: (Boolean) -> Unit, description: String) =
     BoutonLumineux(
@@ -415,16 +474,19 @@ val RETRAIT_ZONE_BOUTON = 12.dp
  * Zone de bouton à placer dans un `Row(verticalAlignment = Alignment.Bottom)` à droite d'un
  * Emplacement : colonne de largeur fixe calée à droite (même verticale pour RAZ et OUI/NON),
  * bouton aligné sur le milieu du tambour ; l'étiquette éventuelle est au niveau de celle du tambour.
+ *
+ * `RowScope.ZoneBouton` : utilisable seulement DANS un Row (car elle utilise Modifier.weight).
  */
 @Composable
 fun RowScope.ZoneBouton(etiquette: String? = null, bouton: @Composable () -> Unit) {
-    Spacer(Modifier.weight(1f))
+    Spacer(Modifier.weight(1f)) // ressort : pousse la zone contre le bord droit
     Column(
         Modifier.width(LARGEUR_ZONE_BOUTON),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (etiquette != null) Text(etiquette.uppercase(), style = Vintage.grave, textAlign = TextAlign.Center)
+        // boîte de la hauteur d'un logement de tambour, bouton centré dedans
         Box(Modifier.fillMaxWidth().height(HAUTEUR_LOGEMENT), contentAlignment = Alignment.Center) { bouton() }
     }
 }
