@@ -1,0 +1,46 @@
+# ─── Gradle / Kotlin ─────────────────────────────────────────
+.gradle/
+build/
+.kotlin/
+# Le wrapper doit être commité (gradlew, gradlew.bat, gradle/wrapper/*)
+!gradle/wrapper/gradle-wrapper.jar
+
+# ─── Configuration locale (chemin du SDK, propre à chaque poste) ─
+local.properties
+
+# ─── Android Studio / IntelliJ ──────────────────────────────
+.idea/
+*.iml
+*.iws
+*.ipr
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+.attach_pid*
+
+# ─── Sorties de compilation et paquets ──────────────────────
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+release/
+
+# ─── Signature : ne JAMAIS commiter les clés ni leurs mots de passe ─
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# ─── Journaux, profils mémoire, temporaires ─────────────────
+*.log
+*.hprof
+*.tmp
+*.swp
+*~
+
+# ─── Systèmes ────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.directory
