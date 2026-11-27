@@ -28,7 +28,9 @@ class ProcedureTest {
         assertEquals(0.450, Vehicule().coutKmEffectif, eps)
         assertEquals(0.540, Vehicule(energie = Energie.ELECTRIQUE).coutKmEffectif, eps)
         assertEquals(0.636, Vehicule(kmAnnuels = 4000.0).coutKmEffectif, eps)
-        assertEquals(0.495, Vehicule(surcoutPct = 10.0).coutKmEffectif, eps)
+        // surcoût charge / remorque : réglé sur le déplacement (tableau TRAJET)
+        assertEquals(0.495, Calculateur.coutKmRetenu(Vehicule(), Deplacement(surcoutPct = 10.0)), eps)
+        assertEquals(99.0, Calculateur.calculer(defaut, Deplacement(distanceAllerKm = 100.0, surcoutPct = 10.0)).totalHt, eps)
         assertEquals(0.495, Vehicule(cv = 7).coutKmEffectif, eps) // 15 000 × 0,394 + 1 515
 
     }

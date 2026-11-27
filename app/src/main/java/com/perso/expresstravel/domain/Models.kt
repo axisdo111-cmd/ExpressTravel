@@ -111,20 +111,18 @@ data class Vehicule(
     val kmAnnuels: Double = 15_000.0, // le « _ » ne sert qu'à la lisibilité (15 000)
     /** Coût au km personnel ; null = barème fiscal. Le « ? » de `Double?` autorise la valeur null. */
     val coutKmPerso: Double? = null,
-    /** Surcoût utilitaire chargé / remorque, en %. */
-    val surcoutPct: Double = 0.0,
 ) {
     /** Coût au km selon le barème des impôts (calculé à chaque lecture). */
     val coutKmBareme: Double
         get() = BaremeKilometrique.coutParKm(type, cv, kmAnnuels, energie)
 
     /**
-     * Coût au km réellement utilisé dans les calculs.
+     * Coût au km du véhicule (avant le surcoût charge / remorque du déplacement).
      * `a ?: b` (opérateur « Elvis ») : prend `a` s'il n'est pas null, sinon `b`.
-     * → coût personnel s'il existe, sinon barème ; puis majoration du surcoût (ex. 10 % → × 1,10).
+     * → coût personnel s'il existe, sinon barème.
      */
     val coutKmEffectif: Double
-        get() = (coutKmPerso ?: coutKmBareme) * (1 + surcoutPct / 100)
+        get() = coutKmPerso ?: coutKmBareme
 
     /** Texte court pour le listing, ex. « Voiture 5 CV » ou « Moto plus de 5 CV électrique ». */
     val resume: String
@@ -181,6 +179,8 @@ data class Deplacement(
     val nbSalaries: Int = 0,
     val nbVehicules: Int = 1,            // toujours 1 dans l'application actuelle
     val majorationTempsPct: Double = 0.0,
+    /** Surcoût véhicule chargé / remorque pour CE déplacement, en % (majore le coût au km). */
+    val surcoutPct: Double = 0.0,
     /** Jours sur place (A, B) ou durée du chantier en jours ouvrés (C). */
     val jours: Int = 1,
     val repasParJour: Int = 0,

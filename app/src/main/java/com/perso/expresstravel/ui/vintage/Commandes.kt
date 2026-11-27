@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -471,22 +472,46 @@ val LARGEUR_ZONE_BOUTON = 90.dp
 val RETRAIT_ZONE_BOUTON = 12.dp
 
 /**
+ * Écart ajouté entre l'étiquette et la zone du bouton. La zone (90 dp) laisse déjà 7 dp de chaque
+ * côté du bouton (76 dp) ; à droite s'ajoute le retrait de 12 dp jusqu'à la bordure du cadre.
+ * Avec 12 dp ici, l'étiquette est à 7 + 12 = 19 dp du bouton, juste au-delà de son halo (9 dp) :
+ * la même distance qu'entre le bouton et la bordure à sa droite.
+ */
+val ECART_ETIQUETTE_BOUTON = RETRAIT_ZONE_BOUTON
+
+/**
  * Zone de bouton à placer dans un `Row(verticalAlignment = Alignment.Bottom)` à droite d'un
  * Emplacement : colonne de largeur fixe calée à droite (même verticale pour RAZ et OUI/NON),
- * bouton aligné sur le milieu du tambour ; l'étiquette éventuelle est au niveau de celle du tambour.
+ * bouton aligné sur le milieu du tambour. L'étiquette éventuelle est À GAUCHE du bouton,
+ * centrée sur sa hauteur et calée à droite, à la limite du halo (voir ECART_ETIQUETTE_BOUTON).
  *
  * `RowScope.ZoneBouton` : utilisable seulement DANS un Row (car elle utilise Modifier.weight).
  */
 @Composable
 fun RowScope.ZoneBouton(etiquette: String? = null, bouton: @Composable () -> Unit) {
-    Spacer(Modifier.weight(1f)) // ressort : pousse la zone contre le bord droit
-    Column(
-        Modifier.width(LARGEUR_ZONE_BOUTON),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (etiquette != null) Text(etiquette.uppercase(), style = Vintage.grave, textAlign = TextAlign.Center)
+    // weight(1f) : la rangée prend toute la place libre, ce qui pousse le bouton contre le bord droit
+    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        // Boîte « ressort » (weight) : Compose mesure d'abord les éléments SANS weight (le bouton),
+        // puis donne le reste à celle-ci. Le bouton garde donc toujours ses 90 dp, jamais écrasé.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            if (etiquette != null) {
+                // Toujours deux lignes : le 1er mot au-dessus, le reste dessous (« PROPRE » / « COÛT »,
+                // « TEMPS » / « / KM »). softWrap = false : jamais de coupure lettre par lettre.
+                val texte = etiquette.uppercase()
+                val lignes = if (' ' in texte) texte.substringBefore(' ') + "\n" + texte.substringAfter(' ') else texte
+                Text(
+                    lignes,
+                    // wrapContentWidth(unbounded = true) : le texte garde sa largeur naturelle même si
+                    // la boîte est plus étroite ; il déborde alors vers la gauche, dans l'espace libre
+                    // à droite du tambour, sans jamais pousser le bouton.
+                    Modifier.wrapContentWidth(Alignment.End, unbounded = true).padding(end = ECART_ETIQUETTE_BOUTON),
+                    style = Vintage.grave,
+                    textAlign = TextAlign.Center,
+                    softWrap = false,
+                )
+            }
+        }
         // boîte de la hauteur d'un logement de tambour, bouton centré dedans
-        Box(Modifier.fillMaxWidth().height(HAUTEUR_LOGEMENT), contentAlignment = Alignment.Center) { bouton() }
+        Box(Modifier.width(LARGEUR_ZONE_BOUTON).height(HAUTEUR_LOGEMENT), contentAlignment = Alignment.Center) { bouton() }
     }
 }

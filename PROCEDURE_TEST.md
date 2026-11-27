@@ -9,7 +9,7 @@ ou des tambours, pas du calcul.
 
 **Avant de commencer — Réglages par défaut** (onglet RÉGLAGES) :
 Véhicule : Voiture · 5 CV ·
-Thermique · 15 000 km · « mon propre coût » sur NON · surcoût 0 % ·
+Thermique · 15 000 km · « mon propre coût » sur NON ·
 taux 35,00 €/h (vous) et 30,00 €/h (salarié) · repas 21,40 € · nuit 56,80 € (barème URSSAF) · TVA 0 % ·
 imprévus 0 % · gestion 0 % · arrondi 1 €.
 Puis onglet ESTIMATION → bouton **RAZ** (à côté de DISTANCE ALLER) → « Remettre à zéro ».
@@ -27,7 +27,10 @@ Puis onglet ESTIMATION → bouton **RAZ** (à côté de DISTANCE ALLER) → « R
 - [ ] Le compteur TOTAL en bas « roule » quand le total change
 - [ ] Plaque TOTAL HT / TTC fixée par 4 rivets aux coins, les compteurs ne les recouvrent pas
 
-## 2. Barème fiscal (module VÉHICULE, Estimation ou Réglages)
+## 2. Barème fiscal (module VÉHICULE de l'onglet RÉGLAGES)
+
+- [ ] Onglet ESTIMATION, module VÉHICULE : résumé seul, sans tambour — `VOITURE 5 CV · THERMIQUE · 0,450 €/KM`
+      et la mention « Véhicule modifiable dans l'onglet RÉGLAGES » ; il suit les changements faits dans Réglages
 
 - [ ] 5 CV, 15 000 km, Thermique → coût retenu `0,450` €/km
 - [ ] Énergie **Électrique** → `0,540` (majoration +20 %) ; remettre Thermique
@@ -36,13 +39,18 @@ Puis onglet ESTIMATION → bouton **RAZ** (à côté de DISTANCE ALLER) → « R
 - [ ] TYPE et PUISSANCE FISCALE sur la même ligne, PUISSANCE FISCALE jusqu'au bord droit ; intitulés du barème des impôts, lisibles en entier :
       `3 CV et moins`, `4 CV` … `7 CV et plus` ; motos `1 ou 2 CV`, `3, 4 ou 5 CV`, `plus de 5 CV` ; cyclo `50 cm³ ou moins`
 - [ ] Type **CYCLO** → puissance `50 cm³ ou moins`, coût `0,198` (15 000 km) ; remettre VOITURE
-- [ ] Bouton **PROPRE COÛT** à droite du tambour SURCOÛT CHARGE / REMORQUE, centré sur le milieu du tambour,
-      à la verticale du bouton RAZ ; **NON rouge** par défaut, pas de tambour MON COÛT
+- [ ] Bouton **PROPRE COÛT** calé à droite sous CARBURANT / KILOMÉTRAGE ;
+      titre « PROPRE COÛT » **à gauche du bouton**, centré sur sa hauteur, séparé
+      du bouton par la même distance que celle entre le bouton et la bordure du cadre à droite (juste hors du halo) ;
+      **NON rouge** par défaut, pas de tambour MON COÛT
 - [ ] Appui → **OUI vert**, le tambour MON COÛT apparaît dessous avec `0,450`, modifiable ;
       nouvel appui → **NON rouge**, le tambour disparaît, retour au barème
 - [ ] Pendant l'appui, le bouton s'enfonce, s'assombrit et le texte change de teinte
 - [ ] KILOMÉTRAGE ANNUEL : bloc de tambours de la même largeur que CARBURANT / ÉNERGIE, même hauteur que les autres
-- [ ] Surcoût remorque **10 %** → `0,495` ; remettre 0 %
+- [ ] Pas de tambour SURCOÛT dans le véhicule ; la gravure du bas renvoie au tableau TRAJET
+- [ ] Onglet ESTIMATION, TRAJET : tambour **SURCOÛT CHARGE / REMORQUE** sous TEMPS ALLER ;
+      **10 %** → gravure `Coût au km retenu : 0,495 €/km (véhicule 0,450 €/km + surcoût 10 %)` ;
+      distance `0100` → véhicule `99,00` ; RAZ → surcoût revient à 0 %
 
 ## 2 bis. RAZ, boutons lumineux, forfaits URSSAF
 
@@ -50,6 +58,8 @@ Puis onglet ESTIMATION → bouton **RAZ** (à côté de DISTANCE ALLER) → « R
       à la verticale du bouton OUI/NON « PROPRE COÛT » (et de TEMPS / KM en option B), même taille ; il passe au **vert**
       tant que le doigt est dessus ; relâché → confirmation ; « Annuler » ne change rien ;
       « Remettre à zéro » → distance, temps, péage à 0 ; le véhicule (Réglages) est conservé
+- [ ] TRAJET : tambours DISTANCE ALLER et TEMPS ALLER de la même longueur que PÉAGE ALLER
+      (roues élargies, hauteur inchangée) ; bords gauche et droit alignés
 - [ ] « Nouvelle estimation » (bas de page) → même confirmation
 - [ ] Après RAZ : prix d'un repas `021,40`, prix d'une nuit `056,80`, forfait nuit `PROVINCE · 56,80`
 - [ ] PARKING / JOUR : 3 chiffres + 2 décimales, aligné sous PRIX D'UNE NUIT
@@ -73,7 +83,7 @@ parking `005,00` · TVA `20 % NEUF`.
 
 Nouvelle estimation, touche **B · KM** : distance `0100` · temps `01 H 00` · le reste à 0.
 
-- [ ] Bouton **TEMPS / KM** à droite de MAJORATION, centré sur le tambour ; sur **OUI vert** → listing `TARIF KM HT 0,800 €/KM` ; total HT `160,00`
+- [ ] Bouton **TEMPS / KM** à droite de MAJORATION, centré sur le tambour, titre à sa gauche (même écart que PROPRE COÛT) ; sur **OUI vert** → listing `TARIF KM HT 0,800 €/KM` ; total HT `160,00`
 - [ ] Appui → **NON rouge** → `0,450 €/KM` ; total HT `90,00`
 
 ## 5. Option C — Lissage chantier long
@@ -105,6 +115,15 @@ Option A, distance `0050`, temps `00 H 00`, tout le reste à 0, TVA 0 %.
 - [ ] **Partager** → menu de partage Android, le texte contient le détail et le total
 - [ ] **Suppr.** → confirmation, puis le ticket disparaît
 - [ ] Bouton Enregistrer grisé tant que la distance est à 0
+- [ ] Sous le listing, grille de 4 boutons de même largeur : **ENREGISTRER** · **PARTAGER** /
+      **MODE EMPLOI** · **NOUVELLE ESTIMATION**
+- [ ] **Mode emploi** → fenêtre plein écran : plaque MODE D'EMPLOI + FERMER en haut, listing qui défile
+      (ce que calcule chaque tableau, ses formules et un exemple chiffré : option de calcul, véhicule,
+      trajet, équipe, séjour / chantier, frais sur place, réglages du devis, TVA, résultat), FERMER en bas
+- [ ] Zébrage vert régulier jusqu'en bas, y compris sur les paragraphes de plusieurs lignes ;
+      aucune ligne de texte à cheval sur une bande
+- [ ] FERMER (haut ou bas) ou geste retour → retour à l'estimation, au même endroit de la page
+- [ ] Listing d'estimation et tickets des archives : zébrage identique à avant
 
 ## 8. Interface et persistance
 

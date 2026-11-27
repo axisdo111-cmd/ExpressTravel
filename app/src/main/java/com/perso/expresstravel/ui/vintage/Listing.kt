@@ -9,8 +9,9 @@
  *
  * MÉTHODE
  *   PapierListing { … } fournit une « Imprimante » : à l'intérieur du bloc, on appelle
- *   ligne(), centre(), trait(), vide(). Chaque appel imprime une ligne de 20 dp et
- *   l'imprimante compte les lignes (rang) pour savoir lesquelles colorer en vert.
+ *   ligne(), centre(), trait(), vide(), paragraphe(). Chaque ligne fait exactement 20 dp
+ *   (un paragraphe : un multiple de 20 dp) ; la feuille dessine les bandes vertes tous les
+ *   20 dp dans son fond, si bien que le texte tombe toujours dans les bandes.
  *   C'est un petit « langage » sur mesure (DSL) rendu possible par les lambdas
  *   avec récepteur de Kotlin : `contenu: @Composable Imprimante.() -> Unit`.
  *
@@ -37,10 +38,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -50,6 +54,8 @@ import com.perso.expresstravel.domain.fmtEuro
 private val HAUTEUR_LIGNE = 20.dp  // hauteur d'une ligne imprimée
 private val MARGE_PICOTS = 22.dp   // largeur des bandes perforées gauche et droite
 private val PAS_PICOTS = 13.dp     // écart entre deux trous d'entraînement
+private val MARGE_HAUT = 8.dp      // papier vierge au-dessus de la 1re ligne
+private val MARGE_BAS = 22.dp      // papier vierge sous la dernière ligne (bas déchiré)
 
 /**
  * Bas de feuille déchiré (dents de scie irrégulières).
@@ -76,37 +82,57 @@ private val Dechirure = GenericShape { size, _ ->
 }
 
 /**
- * Contexte d'impression : chaque ligne connaît son rang pour les bandes vertes.
+ * Contexte d'impression : on y appelle ligne(), centre(), trait(), vide(), paragraphe().
+ * Chaque ligne fait exactement HAUTEUR_LIGNE : les bandes vertes de la feuille tombent juste.
  * `internal constructor` : seul ce module peut créer une Imprimante (via PapierListing).
- * `rang++` : utilise la valeur actuelle de rang, PUIS l'augmente de 1.
  */
 class Imprimante internal constructor() {
-    internal var rang = 0
-
     /**
      * Ligne « gauche ........ droite ».
      * pointilles : par défaut, seulement s'il y a un texte à droite.
      */
     @Composable
     fun ligne(gauche: String, droite: String = "", gras: Boolean = false, pointilles: Boolean = droite.isNotEmpty()) {
-        LigneListing(rang++, gauche, droite, gras, pointilles)
+        LigneListing(gauche, droite, gras, pointilles)
     }
 
     /** Texte centré (titres, mention de TVA). */
     @Composable
     fun centre(texte: String, gras: Boolean = false) {
-        LigneListing(rang++, "", "", gras, false, centre = texte)
+        LigneListing("", "", gras, false, centre = texte)
     }
 
     /** Trait pointillé de séparation (double : deux traits, avant les indicateurs finaux). */
     @Composable
     fun trait(double: Boolean = false) {
-        LigneListing(rang++, "", "", false, false, trait = if (double) 2 else 1)
+        LigneListing("", "", false, false, trait = if (double) 2 else 1)
     }
 
     /** Ligne blanche. */
     @Composable
-    fun vide() = LigneListing(rang++, "", "", false, false)
+    fun vide() = LigneListing("", "", false, false)
+
+    /**
+     * Texte libre sur autant de lignes que nécessaire (mode d'emploi).
+     * La hauteur de ligne du texte vaut exactement HAUTEUR_LIGNE (convertie depuis des pixels entiers),
+     * donc chaque ligne de texte reste calée sur une ligne du papier zébré.
+     * @param retrait marge à gauche (dp) pour les sous-points
+     */
+    @Composable
+    fun paragraphe(texte: String, gras: Boolean = false, retrait: Dp = 0.dp) {
+        val densite = LocalDensity.current
+        val hauteur = with(densite) { HAUTEUR_LIGNE.roundToPx().toSp() }
+        Text(
+            texte,
+            style = Vintage.listing.copy(
+                fontWeight = if (gras) FontWeight.Bold else FontWeight.Normal,
+                lineHeight = hauteur,
+                // texte centré verticalement dans chaque ligne, sans rognage en haut ni en bas
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            ),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp + retrait, end = 8.dp),
+        )
+    }
 }
 
 /**
@@ -129,8 +155,23 @@ fun PapierListing(modifier: Modifier = Modifier, fente: Boolean = true, contenu:
                     val pas = PAS_PICOTS.toPx()
                     val m = MARGE_PICOTS.toPx()
                     val r = 3.4.dp.toPx()
+                    // Bandes vertes dessinées par la FEUILLE (et non par chaque ligne) : un paragraphe sur
+                    // plusieurs lignes garde ainsi le zébrage. roundToPx : même arrondi que Modifier.height,
+                    // sinon un décalage d'une fraction de pixel par ligne s'accumulerait le long de la feuille.
+                    val hLigne = HAUTEUR_LIGNE.roundToPx().toFloat()
+                    val haut = MARGE_HAUT.roundToPx().toFloat()
+                    val bas = size.height - MARGE_BAS.roundToPx()
                     onDrawBehind {
                         drawRect(Vintage.papier)
+                        // lignes 2-3, 6-7, 10-11… sur fond vert ((k / 2) impair)
+                        var k = 0
+                        while (haut + k * hLigne < bas) {
+                            if ((k / 2) % 2 == 1) {
+                                val y = haut + k * hLigne
+                                drawRect(Vintage.bandeVerte, Offset(m, y), Size(size.width - 2 * m, minOf(hLigne, bas - y)))
+                            }
+                            k++
+                        }
                         // trous d'entraînement
                         var y = pas / 2
                         while (y < size.height) {
@@ -147,7 +188,7 @@ fun PapierListing(modifier: Modifier = Modifier, fente: Boolean = true, contenu:
                     }
                 }
                 .padding(horizontal = MARGE_PICOTS)
-                .padding(top = 8.dp, bottom = 22.dp),
+                .padding(top = MARGE_HAUT, bottom = MARGE_BAS),
         ) {
             // crée une imprimante neuve (rang = 0) et exécute le bloc avec elle comme « récepteur »
             Imprimante().contenu()
@@ -168,12 +209,11 @@ fun FenteImprimante() {
 
 /**
  * Dessine une ligne de listing (fonction interne, appelée par l'Imprimante).
- * @param rang  numéro de la ligne : lignes 2-3, 6-7, 10-11… sur fond vert (rang / 2 impair)
+ * Le zébrage vert est dessiné par la feuille (PapierListing), pas par la ligne.
  * @param trait 0 = pas de trait, 1 = trait simple, 2 = trait double
  */
 @Composable
 private fun LigneListing(
-    rang: Int,
     gauche: String,
     droite: String,
     gras: Boolean,
@@ -181,14 +221,12 @@ private fun LigneListing(
     centre: String? = null,
     trait: Int = 0,
 ) {
-    val zebre = (rang / 2) % 2 == 1
     val style = Vintage.listing.copy(fontWeight = if (gras) FontWeight.Bold else FontWeight.Normal)
     Row(
         Modifier
             .fillMaxWidth()
             .height(HAUTEUR_LIGNE)
             .drawBehind {
-                if (zebre) drawRect(Vintage.bandeVerte)
                 if (trait > 0) {
                     val effet = PathEffect.dashPathEffect(floatArrayOf(6f, 3f))
                     val y = size.height / 2

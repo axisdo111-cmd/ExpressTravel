@@ -245,7 +245,7 @@ les conversions JSON de `data/Stockage.kt`.
 **Propriétés calculées** (`get() =`) : recalculées à chaque lecture, rien n'est stocké :
 ```kotlin
 val coutKmEffectif: Double
-    get() = (coutKmPerso ?: coutKmBareme) * (1 + surcoutPct / 100)
+    get() = coutKmPerso ?: coutKmBareme
 ```
 
 **Héritage** (`:`) : `class MainActivity : ComponentActivity()` — MainActivity *est* une

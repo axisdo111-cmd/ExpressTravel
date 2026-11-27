@@ -60,7 +60,7 @@ fun EcranReglages(r: Reglages, maj: ((Reglages) -> Reglages) -> Unit, modifier: 
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp), // 14 dp entre chaque module
     ) {
-        // Même panneau que sur l'écran Estimation : modifier ici ou là-bas, c'est la même donnée
+        // Le véhicule se règle ICI seulement ; l'onglet Estimation en affiche un résumé
         ModuleRack("Véhicule") {
             PanneauVehicule(1, r.vehicule(0), { nv -> maj { it.avecVehicule(0, nv) } })
         }

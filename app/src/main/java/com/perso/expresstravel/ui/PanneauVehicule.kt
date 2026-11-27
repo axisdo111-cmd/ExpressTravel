@@ -3,15 +3,15 @@
  * PanneauVehicule.kt — LE PANNEAU « VÉHICULE » (couche « ui »)
  * ─────────────────────────────────────────────────────────────────────────────
  * RÔLE
- *   Sous-plaque encastrée de saisie du véhicule, utilisée À DEUX ENDROITS
- *   (onglet Estimation et onglet Réglages) : type, puissance fiscale, énergie,
- *   kilométrage annuel, surcoût charge/remorque, bouton OUI/NON « propre coût »
- *   et, sur OUI, le tambour MON COÛT.
+ *   Sous-plaque encastrée de saisie du véhicule, dans l'onglet Réglages : type, puissance
+ *   fiscale, énergie, kilométrage annuel, bouton OUI/NON « propre coût » et, sur OUI,
+ *   le tambour MON COÛT. L'onglet Estimation n'en affiche qu'un résumé (ResumeVehicule).
+ *   Le surcoût charge / remorque dépend du déplacement : il est dans le tableau TRAJET.
  *
  * MÉTHODE
  *   Composant « sans état » : il reçoit le véhicule `v` et une fonction `onMaj`.
  *   Chaque tambour appelle onMaj(v.copy(…)) avec un véhicule modifié ; c'est l'appelant
- *   qui l'enregistre dans les réglages. Ainsi les deux écrans partagent la même donnée.
+ *   qui l'enregistre dans les réglages.
  *
  * DÉBOGAGE
  *   Coût au km inattendu ? La ligne gravée du bas affiche le coût retenu et son origine
@@ -50,16 +50,14 @@ import com.perso.expresstravel.ui.vintage.Voyant
 import com.perso.expresstravel.ui.vintage.encastre
 import kotlin.math.abs
 
-/** Valeurs du tambour SURCOÛT : 0, 5, 10 … 50 (%). `0..50 step 5` = intervalle avec un pas de 5. */
-private val SURCOUTS = (0..50 step 5).toList()
 /** Largeur commune des tambours CARBURANT / ÉNERGIE et KILOMÉTRAGE ANNUEL. */
 private val LARGEUR_ENERGIE = 240.dp
 // 6 roues + 5 espaces de 2 dp = 240 dp
 private val LARGEUR_ROUE_KM = (240.dp - 10.dp) / 6
 
 /**
- * Sous-plaque d'un véhicule : type, puissance, carburant/énergie, kilométrage annuel,
- * coût personnel et surcoût. Chaque véhicule a son propre coût au km.
+ * Sous-plaque d'un véhicule : type, puissance, carburant/énergie, kilométrage annuel
+ * et coût personnel. Chaque véhicule a son propre coût au km.
  * Le barème fiscal ne distingue que thermique (essence, diesel, GPL, hybride) et électrique.
  *
  * @param numero numéro affiché si `titre` est vrai (vestige de la version multi-véhicules)
@@ -110,12 +108,8 @@ fun PanneauVehicule(numero: Int, v: Vehicule, onMaj: (Vehicule) -> Unit, titre: 
                 RouleauNombre(v.kmAnnuels, { km -> onMaj(v.copy(kmAnnuels = km)) }, entiers = 6, largeurRoue = LARGEUR_ROUE_KM)
             }
         }
-        // Bouton OUI/NON aligné sur le milieu du tambour SURCOÛT (toujours visible),
-        // à la même verticale que RAZ ; le tambour MON COÛT n'apparaît que sur OUI.
-        Row(verticalAlignment = Alignment.Bottom) { // Bottom : bas du tambour et bas de la zone bouton alignés
-            Emplacement("Surcoût charge / remorque", unite = "%") {
-                RouleauListe(SURCOUTS, SURCOUTS.minBy { abs(it - v.surcoutPct) }, { p -> onMaj(v.copy(surcoutPct = p.toDouble())) }, { "$it" }, largeur = 58.dp)
-            }
+        // Bouton OUI/NON calé à droite, son titre à sa gauche ; le tambour MON COÛT n'apparaît que sur OUI.
+        Row(verticalAlignment = Alignment.Bottom) {
             ZoneBouton("Propre coût") {
                 BoutonOuiNon(v.coutKmPerso != null, { on ->
                     // OUI : on part du coût du barème arrondi au millième ; NON : null = retour au barème
@@ -131,11 +125,31 @@ fun PanneauVehicule(numero: Int, v: Vehicule, onMaj: (Vehicule) -> Unit, titre: 
         }
         // Ligne de synthèse : coût retenu et son origine
         Gravure(
-            "Coût retenu : ${fmtEuro(v.coutKmEffectif, 3)}/km — " +
-                if (v.coutKmPerso != null) "votre propre coût" else {
-                    "barème fiscal à ${fmtNb(v.kmAnnuels)} km/an" +
-                        if (v.energie == Energie.ELECTRIQUE) ", majoration électrique +20 %" else ", hybrides comptés comme thermiques"
-                } + if (v.surcoutPct > 0) ", surcoût ${fmtNb(v.surcoutPct)} % inclus." else "."
+            "Coût retenu : ${fmtEuro(v.coutKmEffectif, 3)}/km — " + origineCout(v) +
+                ". Le surcoût charge / remorque se règle à chaque estimation (tableau TRAJET)."
         )
+    }
+}
+
+/** Origine du coût au km : propre coût, ou barème (kilométrage, énergie). */
+private fun origineCout(v: Vehicule): String =
+    if (v.coutKmPerso != null) "votre propre coût" else {
+        "barème fiscal à ${fmtNb(v.kmAnnuels)} km/an" +
+            if (v.energie == Energie.ELECTRIQUE) ", majoration électrique +20 %" else ", hybrides comptés comme thermiques"
+    }
+
+/**
+ * Résumé du véhicule pour l'onglet Estimation (lecture seule) :
+ * le véhicule se règle dans l'onglet Réglages, une seule fois.
+ */
+@Composable
+fun ResumeVehicule(v: Vehicule) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            // ex. « VOITURE 5 CV · THERMIQUE · 0,450 €/KM »
+            "${v.type.libelle} ${BaremeKilometrique.libelleCv(v.type, v.cv)} · ${v.energie.libelle} · ${fmtEuro(v.coutKmEffectif, 3)}/km".uppercase(),
+            style = Vintage.grave.copy(fontSize = 13.sp, letterSpacing = 1.sp),
+        )
+        Gravure("Coût au km : " + origineCout(v) + ". Véhicule modifiable dans l'onglet RÉGLAGES.")
     }
 }

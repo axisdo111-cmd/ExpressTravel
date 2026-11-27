@@ -57,6 +57,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -138,7 +140,6 @@ private fun Application(vm: AppViewModel) {
                 r = vm.resultat,
                 // `vm::majDeplacement` : RÉFÉRENCE de fonction (on passe la fonction sans l'appeler)
                 maj = vm::majDeplacement,
-                majReglages = vm::majReglages,
                 onEnregistrer = { vm.enregistrer(); onglet = Onglet.HISTORIQUE }, // enregistre puis va aux archives
                 onPartager = { partager(context, texteResume(vm.deplacement, vm.resultat)) },
                 onNouvelle = vm::nouvelleEstimation,
@@ -161,12 +162,19 @@ private fun Application(vm: AppViewModel) {
 @Composable
 private fun PlaqueTitre() {
     Box(
-        // Un Modifier s'applique dans l'ordre d'écriture : largeur → fond acier → rivets → marge des barres → hauteur
+        // Un Modifier s'applique dans l'ordre d'écriture : largeur → fond acier → marge des barres → joint → rivets → hauteur.
+        // L'acier remonte sous la barre d'état (icônes sombres lisibles), mais la plaque rivetée commence
+        // SOUS la barre d'état / l'encoche : les rivets ne recouvrent plus l'heure ni la batterie.
         Modifier
             .fillMaxWidth()
             .acierBrosse(rayon = 0.dp, graine = 11)
+            .windowInsetsPadding(WindowInsets.statusBars) // tout ce qui suit est sous la barre d'état
+            .drawBehind {
+                // joint en haut de la plaque : trait sombre + reflet clair d'1 px dessous
+                drawLine(Vintage.acierSombre, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+                drawLine(Color.White.copy(alpha = 0.6f), Offset(0f, 1.dp.toPx()), Offset(size.width, 1.dp.toPx()), 1.dp.toPx())
+            }
             .rivets(marge = 12.dp)
-            .windowInsetsPadding(WindowInsets.statusBars) // laisse la place de la barre d'état (heure, batterie)
             .height(58.dp),
         contentAlignment = Alignment.Center,
     ) {

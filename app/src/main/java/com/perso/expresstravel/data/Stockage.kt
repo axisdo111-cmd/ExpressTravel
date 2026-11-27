@@ -69,7 +69,20 @@ class Stockage(context: Context) {
 
     /** Relit la saisie en cours (null s'il n'y en a pas : le type de retour `Deplacement?` l'autorise). */
     fun lireBrouillon(): Deplacement? =
-        prefs.getString(K_BROUILLON, null)?.let { runCatching { deplacementDepuis(JSONObject(it)) }.getOrNull() }
+        prefs.getString(K_BROUILLON, null)?.let { runCatching {
+            val o = JSONObject(it)
+            val d = deplacementDepuis(o)
+            // Migration : le surcoût charge / remorque était autrefois réglé sur le véhicule (réglages).
+            // Un brouillon de cette époque n'a pas de "surcoutPct" : il reprend celui de l'ancien véhicule.
+            if (o.has("surcoutPct")) d else d.copy(surcoutPct = ancienSurcoutVehicule())
+        }.getOrNull() }
+
+    /** Surcoût de l'ancien format (dans le véhicule n° 1 des réglages enregistrés) ; 0 s'il n'existe pas. */
+    private fun ancienSurcoutVehicule(): Double = runCatching {
+        val o = JSONObject(prefs.getString(K_REGLAGES, null) ?: return 0.0)
+        val v = o.optJSONArray("vehicules")?.optJSONObject(0) ?: o // ancien format : champs à plat
+        v.optDouble("surcoutPct", v.optDouble("surcoutVehiculePct", 0.0))
+    }.getOrDefault(0.0)
 
     fun ecrireBrouillon(d: Deplacement) = prefs.edit().putString(K_BROUILLON, versJson(d).toString()).apply()
 
@@ -141,7 +154,6 @@ class Stockage(context: Context) {
             .put("energie", v.energie.name)
             .put("kmAnnuels", v.kmAnnuels)
             .put("coutKmPerso", v.coutKmPerso ?: JSONObject.NULL) // null Kotlin → null JSON
-            .put("surcoutPct", v.surcoutPct)
 
         /** Lit un véhicule ; accepte aussi l'ancien format (champs à plat dans les réglages). */
         fun vehiculeDepuis(o: JSONObject): Vehicule {
@@ -152,7 +164,7 @@ class Stockage(context: Context) {
                 energie = o.enum("energie", d.energie),
                 kmAnnuels = o.optDouble("kmAnnuels", d.kmAnnuels),
                 coutKmPerso = if (!o.has("coutKmPerso") || o.isNull("coutKmPerso")) null else o.optDouble("coutKmPerso"),
-                surcoutPct = o.optDouble("surcoutPct", o.optDouble("surcoutVehiculePct", d.surcoutPct)),
+                // (l'ancien "surcoutPct" du véhicule est repris dans le brouillon : voir lireBrouillon)
             )
         }
 
@@ -200,6 +212,7 @@ class Stockage(context: Context) {
             .put("nbSalaries", d.nbSalaries)
             .put("nbVehicules", d.nbVehicules)
             .put("majorationTempsPct", d.majorationTempsPct)
+            .put("surcoutPct", d.surcoutPct)
             .put("jours", d.jours)
             .put("repasParJour", d.repasParJour)
             .put("prixRepas", d.prixRepas)
@@ -223,6 +236,7 @@ class Stockage(context: Context) {
                 nbSalaries = o.optInt("nbSalaries", 0),
                 nbVehicules = o.optInt("nbVehicules", 1),
                 majorationTempsPct = o.optDouble("majorationTempsPct", 0.0),
+                surcoutPct = o.optDouble("surcoutPct", 0.0),
                 jours = o.optInt("jours", 1),
                 repasParJour = o.optInt("repasParJour", 0),
                 prixRepas = migrerRepas(o.optDouble("prixRepas", d.prixRepas)),

@@ -59,6 +59,12 @@ object Calculateur {
         else -> max(d.nuits, 0)
     }
 
+    /**
+     * Coût au km retenu pour un déplacement : coût du véhicule (barème ou propre coût)
+     * majoré du surcoût charge / remorque de CE déplacement (ex. 10 % → × 1,10).
+     */
+    fun coutKmRetenu(v: Vehicule, d: Deplacement): Double = v.coutKmEffectif * (1 + max(d.surcoutPct, 0.0) / 100)
+
     /** LE calcul complet. `r` = réglages de l'entreprise, `d` = déplacement saisi. */
     fun calculer(r: Reglages, d: Deplacement): Resultat {
         // ── 1. Quantités de base ─────────────────────────────────────────────
@@ -76,9 +82,9 @@ object Calculateur {
 
         // ── 2. Véhicule et temps de route ────────────────────────────────────
         // sumOf { } : additionne une valeur calculée pour chaque élément
-        val vehicule = parc.sumOf { kmParVehicule * it.coutKmEffectif }
+        val vehicule = parc.sumOf { kmParVehicule * coutKmRetenu(it, d) }
         // coût moyen pondéré au km (affichage, forfait B)
-        val coutKm = if (kmTotal > 0) vehicule / kmTotal else parc.map { it.coutKmEffectif }.average()
+        val coutKm = if (kmTotal > 0) vehicule / kmTotal else parc.map { coutKmRetenu(it, d) }.average()
         val tempsConducteur = heuresRoute * r.tauxHoraireConducteur * coefTemps
         val tempsSalaries = heuresRoute * r.tauxHoraireSalarie * max(d.nbSalaries, 0) * coefTemps
         // option B avec le bouton « Temps / km » sur NON : le temps de route n'est pas compté
@@ -99,8 +105,8 @@ object Calculateur {
                 add(
                     LigneCout(
                         if (parc.size == 1) "Véhicule" else "Véhicule ${i + 1}",
-                        "${v.resume} · ${fmtNb(kmParVehicule)} km × ${fmtEuro(v.coutKmEffectif, 3)}",
-                        kmParVehicule * v.coutKmEffectif,
+                        "${v.resume} · ${fmtNb(kmParVehicule)} km × ${fmtEuro(coutKmRetenu(v, d), 3)}",
+                        kmParVehicule * coutKmRetenu(v, d),
                     )
                 )
             }

@@ -5,7 +5,8 @@
  * RÔLE
  *   La saisie d'un déplacement, de haut en bas, en « modules de rack » :
  *     Option de calcul (touches A/B/C) → Véhicule → Trajet (+ bouton RAZ) → Équipe
- *     → Séjour ou Chantier → Frais sur place → TVA → listing imprimé → Enregistrer / Partager.
+ *     → Séjour ou Chantier → Frais sur place → TVA → listing imprimé
+ *     → Enregistrer / Partager / Mode emploi / Nouvelle estimation.
  *   ListingEstimation() dessine le résultat sur papier listing.
  *
  * MÉTHODE
@@ -41,6 +42,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.perso.expresstravel.domain.Calculateur
@@ -88,13 +92,15 @@ private val DESCRIPTIONS = mapOf(
 /** Valeurs du tambour MAJORATION : 0, 5, 10 … 100 (%). */
 private val POURCENTAGES = (0..100 step 5).toList()
 
+/** Valeurs du tambour SURCOÛT : 0, 5, 10 … 50 (%). `0..50 step 5` = intervalle avec un pas de 5. */
+private val SURCOUTS = (0..50 step 5).toList()
+
 /**
  * Écran de saisie.
  * @param reglages    réglages de l'entreprise (véhicule, taux…)
  * @param d           saisie en cours
  * @param r           résultat du calcul (déjà calculé par le ViewModel)
  * @param maj         modifie la saisie :         maj { it.copy(…) }
- * @param majReglages modifie les réglages (panneau Véhicule)
  * @param onEnregistrer / onPartager / onNouvelle  actions des boutons
  */
 @Composable
@@ -103,7 +109,6 @@ fun EcranEstimation(
     d: Deplacement,
     r: Resultat,
     maj: ((Deplacement) -> Deplacement) -> Unit,
-    majReglages: ((Reglages) -> Reglages) -> Unit,
     onEnregistrer: () -> Unit,
     onPartager: () -> Unit,
     onNouvelle: () -> Unit,
@@ -112,11 +117,14 @@ fun EcranEstimation(
     // État LOCAL à l'écran : la boîte « Remettre à zéro ? » est-elle ouverte ?
     // remember { } garde la valeur entre deux recompositions ; « by » permet d'écrire confirmerRaz = true.
     var confirmerRaz by remember { mutableStateOf(false) }
+    // Le mode d'emploi est-il affiché ? (fenêtre plein écran par-dessus l'estimation)
+    var modeEmploi by remember { mutableStateOf(false) }
+    if (modeEmploi) ModeEmploi(onFermer = { modeEmploi = false })
     if (confirmerRaz) { // en Compose, afficher un élément = l'appeler dans un `if`
         AlertDialog(
             onDismissRequest = { confirmerRaz = false },
             title = { Text("Remettre la saisie à zéro ?") },
-            text = { Text("Distance, temps, péages, séjour et frais reviennent aux valeurs par défaut. Les réglages et le parc de véhicules sont conservés.") },
+            text = { Text("Distance, temps, péages, séjour et frais reviennent aux valeurs par défaut. Les réglages et le véhicule sont conservés ; le surcoût remorque revient à 0 %.") },
             confirmButton = { TextButton(onClick = { onNouvelle(); confirmerRaz = false }) { Text("Remettre à zéro") } },
             dismissButton = { TextButton(onClick = { confirmerRaz = false }) { Text("Annuler") } },
         )
@@ -139,20 +147,30 @@ fun EcranEstimation(
             Gravure(DESCRIPTIONS.getValue(d.mode)) // getValue : lit le dictionnaire (la clé existe toujours)
         }
 
-        // ---------- Véhicule (relié aux réglages) ----------
+        // ---------- Véhicule : résumé seulement (il se règle dans l'onglet Réglages) ----------
         ModuleRack("Véhicule") {
-            PanneauVehicule(1, reglages.vehicule(0), { nv -> majReglages { it.avecVehicule(0, nv) } })
+            ResumeVehicule(reglages.vehicule(0))
         }
 
         // ---------- Trajet ----------
         ModuleRack("Trajet") {
+            // DISTANCE ALLER et TEMPS ALLER ont la même longueur que PÉAGE ALLER : on mesure à l'écran
+            // la largeur du bloc péage (onSizeChanged) et celle du « H », puis on élargit les roues.
+            // Mesurer plutôt que calculer : la virgule et le « H » suivent la taille de police du téléphone.
+            val densite = LocalDensity.current
+            var largeurPeage by remember { mutableStateOf<Dp?>(null) } // null = pas encore mesuré
+            var largeurH by remember { mutableStateOf(0.dp) }
+            // 4 roues séparées par 3 espaces de 2 dp (RouleauNombre) ; 26 dp par défaut avant la mesure
+            val roueDistance = largeurPeage?.let { (it - 2.dp * 3) / 4 } ?: 26.dp
+            // 2 tambours + « H », séparés par 2 espaces de 3 dp (Emplacement) ; 40 dp avant la mesure
+            val roueTemps = largeurPeage?.let { (it - largeurH - 3.dp * 2) / 2 } ?: 40.dp
             Emplacement("Client / chantier") {
                 RubanDymo(d.libelle, { v -> maj { it.copy(libelle = v) } }, "Nom du client")
             }
-            // retrait à droite = marge de la sous-plaque VÉHICULE : RAZ sous le bouton OUI/NON
+            // retrait à droite de 12 dp : RAZ à la même verticale que TEMPS / KM (Équipe)
             Row(Modifier.padding(end = RETRAIT_ZONE_BOUTON), verticalAlignment = Alignment.Bottom) {
                 Emplacement("Distance aller", unite = "KM") {
-                    RouleauNombre(d.distanceAllerKm, { v -> maj { it.copy(distanceAllerKm = v) } }, entiers = 4, description = "Distance aller en km")
+                    RouleauNombre(d.distanceAllerKm, { v -> maj { it.copy(distanceAllerKm = v) } }, entiers = 4, description = "Distance aller en km", largeurRoue = roueDistance)
                 }
                 // rouge lumineux, passe au vert tant que le doigt est dessus
                 ZoneBouton {
@@ -160,7 +178,11 @@ fun EcranEstimation(
                 }
             }
             Emplacement("Péage aller", unite = "€") {
-                RouleauNombre(d.peage(0), { v -> maj { it.avecPeage(0, v) } }, entiers = 3, decimales = 2, description = "Péage aller en euros")
+                RouleauNombre(
+                    d.peage(0), { v -> maj { it.avecPeage(0, v) } }, entiers = 3, decimales = 2, description = "Péage aller en euros",
+                    // largeur réelle du bloc, en px → convertie en dp
+                    modifier = Modifier.onSizeChanged { largeurPeage = with(densite) { it.width.toDp() } },
+                )
             }
             Rangee {
                 // la durée est stockée en minutes ; on l'affiche sur deux tambours heures / minutes
@@ -168,11 +190,22 @@ fun EcranEstimation(
                 val mn = (d.dureeAllerMin - h * 60).toInt()
                 // "%02d".format(it) : toujours 2 chiffres (7 → « 07 ») ; sansFin : 59 → 00 sans butée
                 Emplacement("Temps aller") {
-                    RouleauEntier(h, { v -> maj { it.copy(dureeAllerMin = v * 60.0 + mn) } }, 0..23, largeur = 40.dp, format = { "%02d".format(it) })
-                    Text("H", style = Vintage.tambour.copy(fontSize = 16.sp), color = Vintage.ivoire)
-                    RouleauEntier(mn, { v -> maj { it.copy(dureeAllerMin = h * 60.0 + v) } }, 0..59, largeur = 40.dp, format = { "%02d".format(it) }, sansFin = true)
+                    RouleauEntier(h, { v -> maj { it.copy(dureeAllerMin = v * 60.0 + mn) } }, 0..23, largeur = roueTemps, format = { "%02d".format(it) })
+                    Text(
+                        "H", style = Vintage.tambour.copy(fontSize = 16.sp), color = Vintage.ivoire,
+                        modifier = Modifier.onSizeChanged { largeurH = with(densite) { it.width.toDp() } },
+                    )
+                    RouleauEntier(mn, { v -> maj { it.copy(dureeAllerMin = h * 60.0 + v) } }, 0..59, largeur = roueTemps, format = { "%02d".format(it) }, sansFin = true)
                 }
             }
+            // Surcoût propre à CE déplacement (véhicule chargé, remorque) : majore le coût au km
+            Emplacement("Surcoût charge / remorque", unite = "%") {
+                RouleauListe(SURCOUTS, SURCOUTS.minBy { kotlin.math.abs(it - d.surcoutPct) }, { p -> maj { it.copy(surcoutPct = p.toDouble()) } }, { "$it" }, largeur = 58.dp)
+            }
+            Gravure(
+                "Coût au km retenu : ${fmtEuro(Calculateur.coutKmRetenu(reglages.vehicule(0), d), 3)}/km" +
+                    if (d.surcoutPct > 0) " (véhicule ${fmtEuro(reglages.vehicule(0).coutKmEffectif, 3)}/km + surcoût ${fmtNb(d.surcoutPct)} %)." else "."
+            )
         }
 
         // ---------- Équipe ----------
@@ -268,12 +301,18 @@ fun EcranEstimation(
         PlaqueLaiton("Impression", Modifier.align(Alignment.CenterHorizontally))
         ListingEstimation(d, r, reglages)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            // actif = false tant que la distance est à 0 : bouton grisé et inactif
-            BoutonAcier("Enregistrer", onEnregistrer, Modifier.weight(1f), actif = d.distanceAllerKm > 0, base = Vintage.laiton)
-            BoutonAcier("Partager", onPartager, Modifier.weight(1f))
+        // Groupe de 4 boutons en grille 2 × 2, tous de la même largeur
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // actif = false tant que la distance est à 0 : bouton grisé et inactif
+                BoutonAcier("Enregistrer", onEnregistrer, Modifier.weight(1f), actif = d.distanceAllerKm > 0, base = Vintage.laiton)
+                BoutonAcier("Partager", onPartager, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BoutonAcier("Mode emploi", { modeEmploi = true }, Modifier.weight(1f))
+                BoutonAcier("Nouvelle estimation", { confirmerRaz = true }, Modifier.weight(1f))
+            }
         }
-        BoutonAcier("Nouvelle estimation", { confirmerRaz = true }, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 

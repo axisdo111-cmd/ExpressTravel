@@ -13,9 +13,9 @@ destinée aux **auto-entrepreneurs** (artisans, dépanneurs, prestataires…).
 | Domaine | Détail |
 |---|---|
 | **Options de calcul** | **A** forfait aller/retour · **B** forfait kilométrique (tarif HT au km, temps de route inclus ou non) · **C** lissage chantier long (retour chaque soir / chaque week-end / un seul A/R, coût lissé par jour) |
-| **Véhicule** | Voiture, moto, cyclomoteur · puissance fiscale · thermique / électrique · kilométrage annuel · coût au km personnel (bouton OUI/NON) · surcoût charge / remorque |
+| **Véhicule** | Voiture, moto, cyclomoteur · puissance fiscale · thermique / électrique · kilométrage annuel · coût au km personnel (bouton OUI/NON) — réglé dans l'onglet Réglages, résumé dans l'Estimation |
 | **Barème fiscal** | Barème kilométrique officiel (BOFiP BOI-BAREME-000001, arrêté du 27/03/2023, en vigueur pour la déclaration 2026) : usure, carburant, assurance, entretien, pneus · majoration +20 % électrique |
-| **Trajet** | Distance aller, temps de route (h/min), péage aller, bouton **RAZ** |
+| **Trajet** | Distance aller, temps de route (h/min), péage aller, surcoût charge / remorque (propre au déplacement), bouton **RAZ** |
 | **Équipe** | Salariés accompagnants, taux horaires (vous / salarié), majoration du temps (heures sup., nuit, week-end) |
 | **Frais sur place** | Repas, hébergement (par personne), stationnement · valeurs par défaut **URSSAF 2026 grand déplacement** : repas 21,40 €, nuit 56,80 € (province) / 76,60 € (Paris, 92, 93, 94) |
 | **Devis** | Imprévus %, frais de gestion %, arrondi du HT au supérieur (1 / 5 / 10 €) |
