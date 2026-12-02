@@ -108,9 +108,9 @@ fun PanneauVehicule(numero: Int, v: Vehicule, onMaj: (Vehicule) -> Unit, titre: 
                 RouleauNombre(v.kmAnnuels, { km -> onMaj(v.copy(kmAnnuels = km)) }, entiers = 6, largeurRoue = LARGEUR_ROUE_KM)
             }
         }
-        // Bouton OUI/NON calé à droite, son titre à sa gauche ; le tambour MON COÛT n'apparaît que sur OUI.
+        // Bouton OUI/NON centré, son titre à sa gauche ; le tambour MON COÛT n'apparaît que sur OUI.
         Row(verticalAlignment = Alignment.Bottom) {
-            ZoneBouton("Propre coût") {
+            ZoneBouton("Propre coût", centre = true) {
                 BoutonOuiNon(v.coutKmPerso != null, { on ->
                     // OUI : on part du coût du barème arrondi au millième ; NON : null = retour au barème
                     onMaj(v.copy(coutKmPerso = if (on) Math.round(v.coutKmBareme * 1000) / 1000.0 else null))

@@ -39,9 +39,9 @@ Puis onglet ESTIMATION → bouton **RAZ** (à côté de DISTANCE ALLER) → « R
 - [ ] TYPE et PUISSANCE FISCALE sur la même ligne, PUISSANCE FISCALE jusqu'au bord droit ; intitulés du barème des impôts, lisibles en entier :
       `3 CV et moins`, `4 CV` … `7 CV et plus` ; motos `1 ou 2 CV`, `3, 4 ou 5 CV`, `plus de 5 CV` ; cyclo `50 cm³ ou moins`
 - [ ] Type **CYCLO** → puissance `50 cm³ ou moins`, coût `0,198` (15 000 km) ; remettre VOITURE
-- [ ] Bouton **PROPRE COÛT** calé à droite sous CARBURANT / KILOMÉTRAGE ;
-      titre « PROPRE COÛT » **à gauche du bouton**, centré sur sa hauteur, séparé
-      du bouton par la même distance que celle entre le bouton et la bordure du cadre à droite (juste hors du halo) ;
+- [ ] Bouton **PROPRE COÛT** centré dans le panneau, sous CARBURANT / KILOMÉTRAGE ;
+      titre « PROPRE COÛT » sur 2 lignes (« PROPRE » / « COÛT ») **à gauche du bouton**, centré sur sa hauteur,
+      à 19 dp du bouton (juste hors du halo), jamais écrit lettre par lettre ;
       **NON rouge** par défaut, pas de tambour MON COÛT
 - [ ] Appui → **OUI vert**, le tambour MON COÛT apparaît dessous avec `0,450`, modifiable ;
       nouvel appui → **NON rouge**, le tambour disparaît, retour au barème
@@ -49,13 +49,15 @@ Puis onglet ESTIMATION → bouton **RAZ** (à côté de DISTANCE ALLER) → « R
 - [ ] KILOMÉTRAGE ANNUEL : bloc de tambours de la même largeur que CARBURANT / ÉNERGIE, même hauteur que les autres
 - [ ] Pas de tambour SURCOÛT dans le véhicule ; la gravure du bas renvoie au tableau TRAJET
 - [ ] Onglet ESTIMATION, TRAJET : tambour **SURCOÛT CHARGE / REMORQUE** sous TEMPS ALLER ;
-      **10 %** → gravure `Coût au km retenu : 0,495 €/km (véhicule 0,450 €/km + surcoût 10 %)` ;
+      à 0 % → gravure `Coût au km retenu : 0,450 €/km (barème).` ;
+      **10 %** → gravure `Coût au km retenu : 0,495 €/km (barème 0,450 €/km + surcoût 10 %)` ;
+      avec PROPRE COÛT sur OUI (Réglages), « barème » devient « propre coût » ;
       distance `0100` → véhicule `99,00` ; RAZ → surcoût revient à 0 %
 
 ## 2 bis. RAZ, boutons lumineux, forfaits URSSAF
 
 - [ ] Bouton **RAZ** rouge lumineux à droite de DISTANCE ALLER, centré sur le milieu du tambour, exactement
-      à la verticale du bouton OUI/NON « PROPRE COÛT » (et de TEMPS / KM en option B), même taille ; il passe au **vert**
+      à la verticale du bouton TEMPS / KM (option B), même taille ; il passe au **vert**
       tant que le doigt est dessus ; relâché → confirmation ; « Annuler » ne change rien ;
       « Remettre à zéro » → distance, temps, péage à 0 ; le véhicule (Réglages) est conservé
 - [ ] TRAJET : tambours DISTANCE ALLER et TEMPS ALLER de la même longueur que PÉAGE ALLER

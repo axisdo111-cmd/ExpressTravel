@@ -202,9 +202,12 @@ fun EcranEstimation(
             Emplacement("Surcoût charge / remorque", unite = "%") {
                 RouleauListe(SURCOUTS, SURCOUTS.minBy { kotlin.math.abs(it - d.surcoutPct) }, { p -> maj { it.copy(surcoutPct = p.toDouble()) } }, { "$it" }, largeur = 58.dp)
             }
+            // origine du coût du véhicule : réglée dans Réglages › Véhicule (bouton PROPRE COÛT)
+            val vehicule = reglages.vehicule(0)
+            val origine = if (vehicule.coutKmPerso != null) "propre coût" else "barème"
             Gravure(
-                "Coût au km retenu : ${fmtEuro(Calculateur.coutKmRetenu(reglages.vehicule(0), d), 3)}/km" +
-                    if (d.surcoutPct > 0) " (véhicule ${fmtEuro(reglages.vehicule(0).coutKmEffectif, 3)}/km + surcoût ${fmtNb(d.surcoutPct)} %)." else "."
+                "Coût au km retenu : ${fmtEuro(Calculateur.coutKmRetenu(vehicule, d), 3)}/km" +
+                    if (d.surcoutPct > 0) " ($origine ${fmtEuro(vehicule.coutKmEffectif, 3)}/km + surcoût ${fmtNb(d.surcoutPct)} %)." else " ($origine)."
             )
         }
 

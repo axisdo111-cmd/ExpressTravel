@@ -51,7 +51,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -76,7 +75,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -485,33 +486,42 @@ val ECART_ETIQUETTE_BOUTON = RETRAIT_ZONE_BOUTON
  * bouton aligné sur le milieu du tambour. L'étiquette éventuelle est À GAUCHE du bouton,
  * centrée sur sa hauteur et calée à droite, à la limite du halo (voir ECART_ETIQUETTE_BOUTON).
  *
+ * `centre = true` : bouton au milieu de la zone (Réglages › Véhicule), étiquette toujours à sa gauche.
+ *
  * `RowScope.ZoneBouton` : utilisable seulement DANS un Row (car elle utilise Modifier.weight).
  */
 @Composable
-fun RowScope.ZoneBouton(etiquette: String? = null, bouton: @Composable () -> Unit) {
-    // weight(1f) : la rangée prend toute la place libre, ce qui pousse le bouton contre le bord droit
-    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-        // Boîte « ressort » (weight) : Compose mesure d'abord les éléments SANS weight (le bouton),
-        // puis donne le reste à celle-ci. Le bouton garde donc toujours ses 90 dp, jamais écrasé.
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            if (etiquette != null) {
-                // Toujours deux lignes : le 1er mot au-dessus, le reste dessous (« PROPRE » / « COÛT »,
-                // « TEMPS » / « / KM »). softWrap = false : jamais de coupure lettre par lettre.
-                val texte = etiquette.uppercase()
-                val lignes = if (' ' in texte) texte.substringBefore(' ') + "\n" + texte.substringAfter(' ') else texte
-                Text(
-                    lignes,
-                    // wrapContentWidth(unbounded = true) : le texte garde sa largeur naturelle même si
-                    // la boîte est plus étroite ; il déborde alors vers la gauche, dans l'espace libre
-                    // à droite du tambour, sans jamais pousser le bouton.
-                    Modifier.wrapContentWidth(Alignment.End, unbounded = true).padding(end = ECART_ETIQUETTE_BOUTON),
-                    style = Vintage.grave,
-                    textAlign = TextAlign.Center,
-                    softWrap = false,
-                )
-            }
+fun RowScope.ZoneBouton(etiquette: String? = null, centre: Boolean = false, bouton: @Composable () -> Unit) {
+    // Toujours deux lignes : le 1er mot au-dessus, le reste dessous (« PROPRE » / « COÛT »,
+    // « TEMPS » / « / KM »).
+    val lignes = etiquette?.uppercase()?.let { t ->
+        if (' ' in t) t.substringBefore(' ') + "\n" + t.substringAfter(' ') else t
+    }
+    // Layout « fait main » : on décide nous-mêmes de la mesure et de la place de chaque élément.
+    // weight(1f) : la zone prend toute la place libre de la rangée, le bouton est poussé à droite.
+    Layout(
+        modifier = Modifier.weight(1f),
+        content = {
+            // boîte de la hauteur d'un logement de tambour, bouton centré dedans (1er élément)
+            Box(Modifier.width(LARGEUR_ZONE_BOUTON).height(HAUTEUR_LOGEMENT), contentAlignment = Alignment.Center) { bouton() }
+            // étiquette éventuelle (2e élément) ; softWrap = false : pas de retour à la ligne automatique
+            if (lignes != null) Text(lignes, style = Vintage.grave, textAlign = TextAlign.Center, softWrap = false)
+        },
+    ) { elements, contraintes ->
+        val bouton = elements[0].measure(contraintes.copy(minWidth = 0, minHeight = 0))
+        // Constraints() = aucune limite : le texte prend TOUJOURS sa largeur naturelle, il ne peut
+        // donc jamais être écrit lettre par lettre, quelle que soit la place laissée par la rangée.
+        val texte = elements.getOrNull(1)?.measure(Constraints())
+        val ecart = ECART_ETIQUETTE_BOUTON.roundToPx()
+        val largeur = if (contraintes.hasBoundedWidth) contraintes.maxWidth
+                      else bouton.width + (texte?.let { it.width + ecart } ?: 0)
+        val hauteur = maxOf(bouton.height, texte?.height ?: 0).coerceAtLeast(contraintes.minHeight)
+        layout(largeur, hauteur) {
+            // centre = true : bouton au milieu de la zone ; sinon calé à droite (verticale de RAZ)
+            val xBouton = if (centre) (largeur - bouton.width) / 2 else largeur - bouton.width
+            bouton.place(xBouton, (hauteur - bouton.height) / 2)
+            // à gauche du bouton, centré sur sa hauteur ; s'il manque de place, il déborde à gauche
+            texte?.place(xBouton - ecart - texte.width, (hauteur - texte.height) / 2)
         }
-        // boîte de la hauteur d'un logement de tambour, bouton centré dedans
-        Box(Modifier.width(LARGEUR_ZONE_BOUTON).height(HAUTEUR_LOGEMENT), contentAlignment = Alignment.Center) { bouton() }
     }
 }
